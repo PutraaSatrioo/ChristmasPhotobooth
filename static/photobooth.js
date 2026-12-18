@@ -4,6 +4,8 @@
   // ---------------------------------------------------------------------------
   const snowCanvas = document.getElementById('snow-canvas');
   const video = document.getElementById('camera');
+  const trackingVideo = document.getElementById('tracking-camera');
+  const handCursor = document.getElementById('hand-cursor');
   const cameraPlaceholder = document.getElementById('camera-placeholder');
   const cameraFlash = document.getElementById('camera-flash');
   const fullscreenHud = document.getElementById('fullscreen-hud');
@@ -345,6 +347,15 @@
       if (cameraPlaceholder) cameraPlaceholder.hidden = true;
       if (retryBtn) retryBtn.hidden = true;
       applyStyleVisuals();
+
+      // Desktop-only persistent MediaPipe Hand Tracking!
+      if (!isMobile) {
+        if (trackingVideo) {
+          trackingVideo.srcObject = cameraStream;
+          trackingVideo.play().catch(() => {});
+        }
+        startDesktopHandTracking();
+      }
     } else {
       cameraStream = null;
       if (title) title.textContent = 'Izinkan Akses Kamera';
@@ -1018,6 +1029,150 @@
     showStage('mirror');
     notify('Siap untuk sesi foto Natal berikutnya!');
   });
+
+  // ---------------------------------------------------------------------------
+  // Desktop-Only MediaPipe Hand Tracking (Virtual Cursor + Pinch-to-Click)
+  // ---------------------------------------------------------------------------
+  let mediaPipeStarted = false;
+  let isPinching = false;
+  let pinchCooldown = false;
+  let cursorX = window.innerWidth / 2;
+  let cursorY = window.innerHeight / 2;
+
+  function loadMediaPipeScripts() {
+    if (isMobile || document.getElementById('mp-hands-script')) return;
+    const s = document.createElement('script');
+    s.id = 'mp-hands-script';
+    s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';
+    s.crossOrigin = 'anonymous';
+    document.head.appendChild(s);
+  }
+
+  function triggerPinchClick(x, y) {
+    if (pinchCooldown) return;
+    pinchCooldown = true;
+    setTimeout(() => { pinchCooldown = false; }, 380);
+
+    const el = document.elementFromPoint(x, y);
+    if (!el) return;
+    const clickable = el.closest('button, a, input, [role="button"]');
+    const target = clickable || el;
+
+    const evtInit = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y };
+    target.dispatchEvent(new MouseEvent('mousedown', evtInit));
+    target.dispatchEvent(new MouseEvent('mouseup', evtInit));
+    if (clickable) {
+      clickable.click();
+      clickable.style.transform = 'scale(0.95)';
+      setTimeout(() => { clickable.style.transform = ''; }, 160);
+    } else {
+      target.dispatchEvent(new MouseEvent('click', evtInit));
+    }
+  }
+
+  function onHandResults(results) {
+    if (isCapturing || (processingModal && !processingModal.hidden)) {
+      if (handCursor) handCursor.style.display = 'none';
+      document.body.classList.remove('hand-control-active');
+      return;
+    }
+
+    if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+      isPinching = false;
+      if (handCursor) {
+        handCursor.style.display = 'none';
+        handCursor.classList.remove('pinching');
+      }
+      document.body.classList.remove('hand-control-active');
+      return;
+    }
+
+    document.body.classList.add('hand-control-active');
+    const lm = results.multiHandLandmarks[0];
+    const thumbTip = lm[4];
+    const indexTip = lm[8];
+    const dist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+    const pinchNow = dist < 0.072;
+
+    if (pinchNow && !isPinching) {
+      isPinching = true;
+      if (handCursor) handCursor.classList.add('pinching');
+      triggerPinchClick(cursorX, cursorY);
+    } else if (!pinchNow && isPinching) {
+      isPinching = false;
+      if (handCursor) handCursor.classList.remove('pinching');
+    }
+
+    if (!pinchNow) {
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const normX = clamp01((indexTip.x - 0.06) / 0.88);
+      const normY = clamp01((indexTip.y - 0.06) / 0.88);
+      const rawX = (1 - normX) * window.innerWidth; // mirrored webcam
+      const rawY = normY * window.innerHeight;
+      cursorX += (rawX - cursorX) * 0.24;
+      cursorY += (rawY - cursorY) * 0.24;
+    }
+
+    if (handCursor) {
+      handCursor.style.display = 'block';
+      handCursor.style.left = `${cursorX}px`;
+      handCursor.style.top = `${cursorY}px`;
+    }
+  }
+
+  function startDesktopHandTracking() {
+    if (isMobile || mediaPipeStarted) return;
+    mediaPipeStarted = true;
+    loadMediaPipeScripts();
+
+    function tryInit() {
+      if (typeof window.Hands === 'undefined') {
+        setTimeout(tryInit, 400);
+        return;
+      }
+      try {
+        const hands = new window.Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+        });
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 0,
+          minDetectionConfidence: 0.55,
+          minTrackingConfidence: 0.5,
+        });
+        hands.onResults(onHandResults);
+
+        let lastSentAt = 0;
+        let isBusy = false;
+        const minIntervalMs = /Mac|Macintosh/i.test(navigator.platform || '') ? 80 : 66;
+
+        async function pump(now) {
+          const paused =
+            document.hidden ||
+            isCapturing ||
+            (processingModal && !processingModal.hidden);
+          if (!paused && !isBusy && (now - lastSentAt) >= minIntervalMs) {
+            const src = (trackingVideo && trackingVideo.readyState >= 2 && !trackingVideo.paused)
+              ? trackingVideo
+              : (video && video.readyState >= 2 && !video.paused ? video : null);
+            if (src) {
+              isBusy = true;
+              lastSentAt = now;
+              try {
+                await hands.send({ image: src });
+              } catch (_) {} finally {
+                isBusy = false;
+              }
+            }
+          }
+          requestAnimationFrame(pump);
+        }
+        requestAnimationFrame(pump);
+      } catch (_) {}
+    }
+
+    tryInit();
+  }
 
   // ---------------------------------------------------------------------------
   // Admin Modal (Pixora API & Google Drive Override)

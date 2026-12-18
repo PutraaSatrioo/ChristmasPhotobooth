@@ -11,9 +11,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='9') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='11') }}">
 </head>
 <body>
+  <!-- Persistent hidden video for Desktop Hand-Tracking across all stages -->
+  <video id="tracking-camera" autoplay playsinline muted aria-hidden="true" tabindex="-1"></video>
+
+  <!-- Festive Virtual Hand-Tracking Cursor (Desktop Only) -->
+  <div id="hand-cursor" class="hand-cursor" style="display: none;" aria-hidden="true">
+    <div class="cursor-dot"></div>
+    <div class="cursor-ring"></div>
+  </div>
+
   <!-- Layered Falling Snow Canvas -->
   <canvas id="snow-canvas" class="snow-canvas" aria-hidden="true"></canvas>
 
@@ -283,9 +292,6 @@
           <h2>Hasil Foto <em>Natalmu!</em></h2>
         </div>
         <div class="result-header-actions">
-          <button class="mobile-qr-pill-btn" id="btn-mobile-open-qr" type="button">
-            <span>QR DRIVE</span>
-          </button>
           <button class="new-session-btn" id="btn-new-session" type="button">
             <span>FOTO LAGI</span>
             <span>&rarr;</span>
@@ -463,6 +469,6 @@
       anonKey: {{ supabase_anon_key | tojson }}
     };
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='9') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='11') }}"></script>
 </body>
 </html>

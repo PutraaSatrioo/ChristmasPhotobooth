@@ -45,6 +45,80 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Persistent 2x2px video element for Desktop MediaPipe Hand-Tracking */
+#tracking-camera {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Festive Christmas Virtual Hand Cursor (Desktop Only) */
+.hand-cursor {
+  position: fixed;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 999999;
+  transition: transform 0.12s ease-out;
+}
+
+.hand-cursor .cursor-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 15px;
+  height: 15px;
+  background: #facc15;
+  border: 2.5px solid #dc2626;
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.95);
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+.hand-cursor .cursor-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  opacity: 0.92;
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.75);
+  animation: pulseHandRing 1.2s infinite alternate ease-in-out;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.hand-cursor.pinching {
+  transform: translate(-50%, -50%) scale(0.68);
+}
+
+.hand-cursor.pinching .cursor-dot {
+  transform: translate(-50%, -50%) scale(0.9);
+  background: #22c55e;
+  border-color: #ffffff;
+}
+
+.hand-cursor.pinching .cursor-ring {
+  transform: scale(0.72);
+  border-color: #facc15;
+  opacity: 1;
+}
+
+@keyframes pulseHandRing {
+  from { transform: scale(0.92); opacity: 0.65; }
+  to { transform: scale(1.12); opacity: 0.98; }
+}
+
+body.hand-control-active,
+body.hand-control-active * {
+  cursor: none !important;
+}
+
 /* ========================================================================= */
 /* FALLING SNOW, FAIRY LIGHTS, ORNAMENTS & ANIMATED CHRISTMAS TREES          */
 /* ========================================================================= */
@@ -1499,8 +1573,9 @@ body.is-capturing-fullscreen .mirror-camera-frame {
   cursor: pointer;
 }
 
+/* Desktop: QR-only Result Screen (hide Download / Share IG / ZIP bar on Desktop, show on Mobile!) */
 .showcase-action-bar {
-  display: grid;
+  display: none;
   grid-template-columns: 1.25fr 1.25fr 0.7fr;
   gap: 8px;
   flex: 0 0 auto;
@@ -2085,6 +2160,11 @@ body.is-capturing-fullscreen .mirror-camera-frame {
 
   .fs-top-bar {
     padding-top: env(safe-area-inset-top);
+    justify-content: center;
+  }
+
+  .fs-cancel-btn {
+    display: none;
   }
 
   .fs-pose-banner {
@@ -2264,6 +2344,7 @@ body.is-capturing-fullscreen .mirror-camera-frame {
   }
 
   .showcase-action-bar {
+    display: grid;
     grid-template-columns: 1.15fr 1.25fr 0.65fr;
     gap: 6px;
   }
