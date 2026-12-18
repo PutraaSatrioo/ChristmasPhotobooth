@@ -234,10 +234,32 @@
   }
 
   function initMobileGoogleLogin() {
+    const googleStartBtn = document.getElementById('btn-mobile-google-start');
+    const loginDesc = document.getElementById('mobile-login-desc');
     const emailForm = document.getElementById('mobile-email-form');
     const emailInput = document.getElementById('mobile-email-input');
     const emailErr = document.getElementById('mobile-email-error');
+    const submitBtn = document.getElementById('btn-mobile-email-submit');
     const skipBtn = document.getElementById('btn-mobile-skip-login');
+
+    const isValidEmail = (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+
+    const syncSubmitState = () => {
+      const val = (emailInput?.value || '').trim();
+      if (submitBtn) submitBtn.disabled = !isValidEmail(val);
+    };
+
+    if (googleStartBtn) {
+      googleStartBtn.addEventListener('click', () => {
+        googleStartBtn.hidden = true;
+        if (loginDesc) {
+          loginDesc.textContent = 'Ketik akun Google (email) kamu, lalu tekan Lanjut untuk mulai berfoto.';
+        }
+        if (emailForm) emailForm.hidden = false;
+        syncSubmitState();
+        setTimeout(() => emailInput?.focus(), 60);
+      });
+    }
 
     if (skipBtn) {
       skipBtn.addEventListener('click', () => {
@@ -252,7 +274,7 @@
       emailForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const val = (emailInput?.value || '').trim();
-        if (!val || !val.includes('@') || !val.includes('.')) {
+        if (!isValidEmail(val)) {
           if (emailErr) emailErr.hidden = false;
           emailInput?.focus();
           return;
@@ -267,6 +289,7 @@
 
     emailInput?.addEventListener('input', () => {
       if (emailErr) emailErr.hidden = true;
+      syncSubmitState();
     });
 
     if (isMobile && !mobileLoginPassed) {

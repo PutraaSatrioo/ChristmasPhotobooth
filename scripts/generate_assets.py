@@ -214,6 +214,70 @@ def _doodle_gingerbread(draw, cx, cy, s=1.0, col=(204, 32, 39, 255), w=4):
         draw.ellipse([cx - 3.5 * s, cy + by * s - 3.5 * s, cx + 3.5 * s, cy + by * s + 3.5 * s], fill=col)
 
 
+def _doodle_stocking(draw, cx, cy, s=1.0, col=(204, 32, 39, 255), w=4):
+    """Cute Christmas stocking doodle."""
+    draw.rounded_rectangle([cx - 20 * s, cy - 42 * s, cx + 22 * s, cy - 22 * s], radius=int(6 * s),
+                           fill=(255, 255, 255, 255), outline=col, width=w)
+    draw.rounded_rectangle([cx - 16 * s, cy - 24 * s, cx + 18 * s, cy + 28 * s], radius=int(12 * s),
+                           fill=(255, 255, 255, 255), outline=col, width=w)
+    draw.ellipse([cx - 38 * s, cy + 6 * s, cx + 16 * s, cy + 40 * s],
+                 fill=(255, 255, 255, 255), outline=col, width=w)
+    draw.line([(cx - 14 * s, cy - 6 * s), (cx + 16 * s, cy - 6 * s)], fill=col, width=max(2, w - 1))
+    draw.line([(cx - 14 * s, cy + 6 * s), (cx + 16 * s, cy + 6 * s)], fill=col, width=max(2, w - 1))
+
+
+def _doodle_santa_hat(draw, cx, cy, s=1.0, col=(204, 32, 39, 255), w=4):
+    """Cute hand-drawn Santa hat doodle."""
+    pts = [(cx - 34 * s, cy + 12 * s), (cx - 4 * s, cy - 36 * s), (cx + 34 * s, cy - 10 * s), (cx + 28 * s, cy + 12 * s)]
+    draw.polygon(pts, fill=(255, 255, 255, 255))
+    draw.line(pts + [pts[0]], fill=col, width=w, joint='curve')
+    draw.rounded_rectangle([cx - 38 * s, cy + 8 * s, cx + 32 * s, cy + 26 * s], radius=int(9 * s),
+                           fill=(255, 255, 255, 255), outline=col, width=w)
+    draw.ellipse([cx + 26 * s, cy - 18 * s, cx + 46 * s, cy + 2 * s],
+                 fill=(255, 255, 255, 255), outline=col, width=w)
+
+
+def _doodle_pudding(draw, cx, cy, s=1.0, col=(204, 32, 39, 255), w=4):
+    """Charming Christmas pie/pudding doodle (Ref 1 bottom center!)."""
+    draw.chord([cx - 38 * s, cy - 26 * s, cx + 38 * s, cy + 32 * s], 180, 360,
+               fill=(255, 255, 255, 255), outline=col, width=w)
+    draw.rounded_rectangle([cx - 42 * s, cy + 2 * s, cx + 42 * s, cy + 16 * s], radius=int(7 * s),
+                           fill=(255, 255, 255, 255), outline=col, width=w)
+    # Drizzle waves
+    for ox in (-22, -6, 10, 24):
+        draw.arc([cx + (ox - 8) * s, cy - 16 * s, cx + (ox + 8) * s, cy + 2 * s], 0, 180, fill=col, width=max(2, w - 1))
+    # Berry on top
+    draw.ellipse([cx - 6 * s, cy - 34 * s, cx + 6 * s, cy - 22 * s], fill=col)
+
+
+def _draw_mistletoe_editorial(draw, cx, cy, s=1.0, col=(242, 233, 214, 255)):
+    """Chic cream mistletoe & bow illustration for Editorial Green & Red frame (Ref 4)."""
+    # Ribbon bow at top
+    draw.ellipse([cx - 26 * s, cy - 14 * s, cx, cy + 8 * s], outline=col, width=int(5 * s))
+    draw.ellipse([cx, cy - 14 * s, cx + 26 * s, cy + 8 * s], outline=col, width=int(5 * s))
+    # Stems & leaves curving down
+    for ang in (-35, 0, 35):
+        rad = math.radians(ang + 90)
+        ex = cx + math.cos(rad) * 46 * s
+        ey = cy + math.sin(rad) * 46 * s
+        draw.line([(cx, cy + 4 * s), (ex, ey)], fill=col, width=int(4 * s))
+        draw.ellipse([ex - 11 * s, ey - 16 * s, ex + 11 * s, ey + 16 * s], outline=col, width=int(4 * s))
+    # Little mistletoe berries
+    for bx, by in [(-10, 26), (0, 34), (11, 25)]:
+        br = 5.5 * s
+        draw.ellipse([cx + bx * s - br, cy + by * s - br, cx + bx * s + br, cy + by * s + br], fill=col)
+
+
+def _draw_filled_gift(draw, cx, bottom_y, size, box_col=(220, 38, 38, 255), ribbon_col=(253, 224, 71, 255)):
+    hs = size / 2
+    y0 = bottom_y - size * 0.86
+    draw.rounded_rectangle([cx - hs, y0, cx + hs, bottom_y], radius=10, fill=box_col, outline=(255, 255, 255, 230), width=4)
+    draw.rectangle([cx - size * 0.11, y0, cx + size * 0.11, bottom_y], fill=ribbon_col)
+    draw.rectangle([cx - hs, y0 + size * 0.34, cx + hs, y0 + size * 0.52], fill=ribbon_col)
+    draw.ellipse([cx - size * 0.36, y0 - size * 0.24, cx, y0 + 4], outline=ribbon_col, width=7)
+    draw.ellipse([cx, y0 - size * 0.24, cx + size * 0.36, y0 + 4], outline=ribbon_col, width=7)
+
+
 # -----------------------------------------------------------------------------
 # Reference 2 & 3 Helpers: Snowman, Decorated Pine Tree, Reindeer, String Lights
 # -----------------------------------------------------------------------------
@@ -352,37 +416,63 @@ def build_frame_01_doodle_strip():
     img = Image.new('RGBA', (W, H), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
     red = (204, 30, 38, 255)
+    soft_red = (232, 118, 124, 255)
 
-    # Top doodles
-    _doodle_holly(draw, 330, 95, s=1.9, col=red, w=5)
-    _doodle_bauble(draw, W - 150, 48, 72, col=red, w=5)
-    _doodle_gift(draw, W // 2 + 120, 118, 128, col=red, w=5)
+    # Rich festive top doodles (zero empty blank top!)
+    _doodle_holly(draw, 290, 105, s=2.1, col=red, w=5)
+    _doodle_gift(draw, W // 2, 122, 134, col=red, w=5)
+    _doodle_bauble(draw, W - 150, 36, 72, col=red, w=5)
+    _doodle_bauble(draw, W - 260, 105, 44, col=red, w=4)
+    _draw_star(draw, 118, 120, 26, 11, fill=red)
+    _draw_star(draw, 620, 88, 22, 9, outline=red, width=4)
+    _draw_snowflake(draw, 1210, 118, 36, soft_red, width=4)
 
-    # Side peeking doodles
-    _doodle_candy_cane(draw, W - 78, 1380, s=1.9, col=red, w=5)
-    _doodle_gingerbread(draw, W - 70, 2240, s=1.6, col=red, w=5)
-    _doodle_holly(draw, 84, 1520, s=1.5, col=red, w=5)
+    # Side peeking doodles along left & right edges
+    _doodle_santa_hat(draw, 72, 620, s=1.6, col=red, w=5)
+    _doodle_holly(draw, 72, 1420, s=1.75, col=red, w=5)
+    _doodle_stocking(draw, 68, 2260, s=1.7, col=red, w=5)
+    _draw_snowflake(draw, 66, 3080, 36, soft_red, width=4)
+    _draw_star(draw, 66, 980, 22, 9, outline=red, width=4)
+    _draw_star(draw, 66, 1840, 20, 8, fill=red)
+    _draw_star(draw, 66, 2660, 22, 9, outline=red, width=4)
 
-    # 3 vertical slots (red hairline frame on crisp snow white, just like Ref 1!)
+    _doodle_candy_cane(draw, W - 76, 1180, s=2.0, col=red, w=5)
+    _doodle_gingerbread(draw, W - 66, 2120, s=1.65, col=red, w=5)
+    _doodle_holly(draw, W - 78, 3120, s=1.65, col=red, w=5)
+    _draw_snowflake(draw, W - 66, 680, 36, soft_red, width=4)
+    _draw_star(draw, W - 66, 1680, 22, 9, fill=red)
+    _draw_star(draw, W - 66, 2620, 24, 10, outline=red, width=4)
+
+    # 3 vertical slots (red hairline frame on crisp snow white)
     slots = [
         (132, 230, W - 132, 1370),
         (132, 1450, W - 132, 2590),
         (132, 2670, W - 132, 3810),
     ]
     _cut_transparent_slots(img, slots, border_color=red, border_w=10)
+    draw = ImageDraw.Draw(img)
 
-    # Footer artwork (Reference 1 style)
-    _doodle_ribbon_tree(draw, 255, H - 90, 620, col=red, w=5)
-    _doodle_reindeer(draw, W - 260, H - 245, s=2.2, col=red, w=5)
-    _doodle_gift(draw, W - 490, H - 155, 118, col=red, w=5)
-    _draw_star(draw, 610, H - 220, 32, 13, fill=red)
-    _draw_star(draw, W - 160, H - 560, 26, 11, outline=red, width=4)
-    _doodle_holly(draw, W - 190, 3860, s=1.6, col=red, w=5)
+    # Delicate stars/snowflakes in gutters between photo slots
+    for gy in (1410, 2630):
+        for gx in (420, W // 2, W - 420):
+            _draw_star(draw, gx, gy, 16, 7, fill=red)
+
+    # Full rich Christmas footer scene (Ref 1)
+    _doodle_ribbon_tree(draw, 255, H - 80, 660, col=red, w=5)
+    _doodle_reindeer(draw, W - 245, H - 255, s=2.35, col=red, w=5)
+    _doodle_gift(draw, W - 495, H - 140, 122, col=red, w=5)
+    _doodle_pudding(draw, W // 2 + 45, H - 170, s=1.65, col=red, w=5)
+    _doodle_holly(draw, W - 185, 3875, s=1.75, col=red, w=5)
+    _draw_star(draw, 625, H - 235, 30, 12, fill=red)
+    _draw_star(draw, 585, 3960, 22, 9, outline=red, width=4)
+    _draw_star(draw, W - 155, H - 545, 28, 12, outline=red, width=4)
+    _draw_snowflake(draw, 140, 3940, 34, soft_red, width=4)
+    _draw_snowflake(draw, W - 130, H - 105, 32, soft_red, width=4)
 
     # Hand-lettered Merry Christmas
-    _draw_centered_text(draw, 'Merry', W // 2 + 70, 4050, _load_font(175, 'script'), red)
-    _draw_centered_text(draw, 'Christmas', W // 2 + 95, 4215, _load_font(175, 'script'), red)
-    _draw_centered_text(draw, '25.12.26', W // 2 + 95, 4365, _load_font(62, 'hand'), red)
+    _draw_centered_text(draw, 'Merry', W // 2 + 55, 4030, _load_font(175, 'script'), red)
+    _draw_centered_text(draw, 'Christmas', W // 2 + 75, 4195, _load_font(175, 'script'), red)
+    _draw_centered_text(draw, '25.12.26', W // 2 + 75, 4345, _load_font(62, 'hand'), red)
 
     return img.resize((900, 2400), LANCZOS)
 
@@ -397,17 +487,29 @@ def build_frame_02_doodle_collage():
     img = Image.new('RGBA', (W, H), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
     red = (204, 30, 38, 255)
+    soft_red = (232, 118, 124, 255)
 
-    # Top doodles
-    _doodle_holly(draw, 540, 120, s=2.2, col=red, w=5)
-    _doodle_gift(draw, 1480, 145, 175, col=red, w=5)
-    _doodle_bauble(draw, W - 160, 65, 86, col=red, w=5)
-    _doodle_bauble(draw, W - 260, 200, 62, col=red, w=4)
+    # Rich festive top doodles
+    _doodle_holly(draw, 520, 124, s=2.25, col=red, w=5)
+    _doodle_gift(draw, 1440, 145, 175, col=red, w=5)
+    _doodle_bauble(draw, W - 150, 48, 86, col=red, w=5)
+    _doodle_bauble(draw, W - 275, 130, 56, col=red, w=4)
+    _doodle_santa_hat(draw, 220, 132, s=1.6, col=red, w=5)
+    _draw_snowflake(draw, 980, 118, 42, soft_red, width=4)
+    _draw_star(draw, 780, 120, 26, 11, fill=red)
+    _draw_star(draw, 1780, 112, 24, 10, outline=red, width=4)
 
-    # Side doodles
-    _doodle_candy_cane(draw, W - 98, 1240, s=2.2, col=red, w=5)
-    _doodle_gingerbread(draw, W - 96, 1980, s=1.9, col=red, w=5)
-    _doodle_holly(draw, 108, 1420, s=1.7, col=red, w=5)
+    # Side doodles (both left & right!)
+    _doodle_stocking(draw, 84, 620, s=1.75, col=red, w=5)
+    _doodle_holly(draw, 92, 1380, s=1.9, col=red, w=5)
+    _draw_snowflake(draw, 82, 1980, 42, soft_red, width=4)
+    _draw_star(draw, 82, 1020, 24, 10, fill=red)
+    _draw_star(draw, 82, 1700, 22, 9, outline=red, width=4)
+
+    _doodle_candy_cane(draw, W - 92, 1180, s=2.25, col=red, w=5)
+    _doodle_gingerbread(draw, W - 88, 1940, s=1.95, col=red, w=5)
+    _draw_snowflake(draw, W - 84, 640, 42, soft_red, width=4)
+    _draw_star(draw, W - 82, 1580, 24, 10, fill=red)
 
     # 3 Collage Slots (Ref 1 center: 2 side-by-side top + 1 big hero wide middle!)
     margin = 164
@@ -419,18 +521,22 @@ def build_frame_02_doodle_collage():
         (margin, 990, W - margin, 2240),                       # Pose 3 (big wide hero!)
     ]
     _cut_transparent_slots(img, slots, border_color=red, border_w=10)
+    draw = ImageDraw.Draw(img)
 
-    # Bottom festive doodle scene
-    _doodle_ribbon_tree(draw, 295, H - 70, 740, col=red, w=5)
-    _doodle_reindeer(draw, W - 360, H - 255, s=2.7, col=red, w=5)
-    _doodle_gift(draw, W - 240, H - 150, 130, col=red, w=5)
-    _doodle_holly(draw, W - 180, 2320, s=2.0, col=red, w=5)
-    _draw_star(draw, 735, H - 350, 34, 14, outline=red, width=4)
+    # Bottom rich Christmas doodle scene
+    _doodle_ribbon_tree(draw, 295, H - 65, 760, col=red, w=5)
+    _doodle_reindeer(draw, W - 360, H - 265, s=2.75, col=red, w=5)
+    _doodle_gift(draw, W - 210, H - 140, 136, col=red, w=5)
+    _doodle_pudding(draw, W // 2 + 55, H - 170, s=2.0, col=red, w=5)
+    _doodle_holly(draw, W - 185, 2325, s=2.1, col=red, w=5)
+    _draw_star(draw, 735, H - 355, 34, 14, outline=red, width=4)
     _draw_star(draw, W - 640, H - 205, 36, 15, fill=red)
-    _draw_star(draw, 1040, H - 170, 24, 10, outline=red, width=4)
+    _draw_star(draw, 840, H - 165, 24, 10, outline=red, width=4)
+    _draw_snowflake(draw, 620, 2420, 38, soft_red, width=4)
+    _draw_snowflake(draw, W - 560, 2440, 36, soft_red, width=4)
 
-    _draw_centered_text(draw, 'Merry Christmas', W // 2 + 80, 2550, _load_font(215, 'script'), red)
-    _draw_centered_text(draw, '25.12.26', W // 2 + 120, 2740, _load_font(72, 'hand'), red)
+    _draw_centered_text(draw, 'Merry Christmas', W // 2 + 60, 2535, _load_font(215, 'script'), red)
+    _draw_centered_text(draw, '25.12.26', W // 2 + 80, 2720, _load_font(72, 'hand'), red)
 
     return img.resize((1200, 1600), LANCZOS)
 
@@ -445,28 +551,64 @@ def build_frame_03_snowman_scrapbook():
     img = Image.new('RGBA', (W, H), (182, 22, 30, 255))
     draw = ImageDraw.Draw(img)
 
-    # Subtle festive crimson gradient
+    # Bright cheerful festive crimson gradient
     for y in range(H):
         t = y / H
-        r = int(194 - 30 * t)
-        g = int(24 - 6 * t)
-        b = int(32 - 6 * t)
+        r = int(214 - 30 * t)
+        g = int(28 - 8 * t)
+        b = int(38 - 8 * t)
         draw.line([(0, y), (W, y)], fill=(r, g, b, 255))
 
-    # White snowflakes & snow dots across crimson backdrop (Ref 2)
+    # Rich snowflakes, twinkling stars & snow dots across crimson backdrop (Ref 2)
+    # Drawn on a dedicated overlay so alpha_composite keeps solid 255 backdrop alpha!
+    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
     snow_specs = [
-        (160, 480, 74), (240, 1480, 62), (W - 220, 640, 86),
-        (W - 260, 1560, 78), (W - 140, 2120, 64), (300, 2520, 56),
+        (170, 480, 78), (225, 1120, 56), (185, 1780, 70), (265, 2480, 58),
+        (W - 220, 520, 86), (W - 430, 960, 60), (W - 230, 1460, 82),
+        (W - 410, 1980, 56), (W - 155, 2220, 68),
     ]
     for sx, sy, sr in snow_specs:
-        _draw_snowflake(draw, sx, sy, sr, (255, 255, 255, 215), width=6)
+        _draw_snowflake(odraw, sx, sy, sr, (255, 255, 255, 230), width=6)
+
+    for gx, gy, gr in [
+        (165, 820, 28), (255, 1480, 22), (W - 445, 455, 30), (W - 190, 980, 26),
+        (W - 390, 1620, 30), (W - 220, 1940, 24), (W - 460, 2320, 28),
+    ]:
+        _draw_star(odraw, gx, gy, gr, gr * 0.44, fill=(254, 240, 138, 245))
 
     rng = random.Random(2026)
-    for _ in range(42):
+    for _ in range(56):
         dx = rng.randint(60, W - 60)
-        dy = rng.randint(80, H - 450)
-        dr = rng.randint(10, 28)
-        draw.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(255, 255, 255, rng.randint(110, 230)))
+        dy = rng.randint(140, H - 440)
+        dr = rng.randint(10, 26)
+        odraw.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(255, 255, 255, rng.randint(120, 235)))
+
+    # Hanging festive ornaments dangling from top of crimson card!
+    for ox, oy, orad, ocol in [
+        (W - 175, 180, 66, (250, 204, 21, 255)),
+        (W - 335, 290, 52, (22, 163, 74, 255)),
+        (175, 210, 54, (250, 204, 21, 255)),
+    ]:
+        odraw.line([(ox, 0), (ox, oy)], fill=(254, 240, 138, 240), width=6)
+        odraw.rectangle([ox - 16, oy - 6, ox + 16, oy + 14], fill=(254, 240, 138, 255))
+        odraw.ellipse([ox - orad, oy + 10, ox + orad, oy + 10 + orad * 2], fill=ocol, outline=(255, 255, 255, 230), width=5)
+        odraw.ellipse([ox - orad * 0.48, oy + 10 + orad * 0.35, ox - orad * 0.14, oy + 10 + orad * 0.7], fill=(255, 255, 255, 190))
+
+    # Festive candy cane & holly accents on left crimson margin
+    _doodle_candy_cane(odraw, 185, 2120, s=1.9, col=(255, 255, 255, 235), w=6)
+    _doodle_holly(odraw, 215, 1440, s=1.65, col=(254, 240, 138, 230), w=5)
+
+    img = Image.alpha_composite(img, overlay)
+    draw = ImageDraw.Draw(img)
+
+    # Top glowing fairy lights string across the crimson card
+    wire_pts = [(x, int(74 + 34 * math.sin(x / W * math.pi * 2.2))) for x in range(0, W + 24, 24)]
+    draw.line(wire_pts, fill=(20, 83, 45, 255), width=8, joint='curve')
+    b_cols = [(254, 240, 138, 255), (255, 255, 255, 255), (34, 197, 94, 255), (250, 204, 21, 255)]
+    for i, bx in enumerate(range(120, W - 90, 210)):
+        by = int(74 + 34 * math.sin(bx / W * math.pi * 2.2))
+        draw.ellipse([bx - 18, by + 6, bx + 18, by + 50], fill=b_cols[i % len(b_cols)])
 
     # Snowy white ground drift along the bottom (Ref 2)
     draw.pieslice([-300, H - 520, W + 500, H + 480], 180, 360, fill=(255, 255, 255, 255))
@@ -489,7 +631,7 @@ def build_frame_03_snowman_scrapbook():
     # White photostrip backing
     draw.rounded_rectangle([strip_l, strip_t, strip_r, strip_b], radius=14, fill=(255, 255, 255, 255))
 
-    # 3 transparent photo windows inside the white strip (with subtle hairline so slots show crisply in picker)
+    # 3 transparent photo windows inside the white strip
     pad_x = 58
     slots = [
         (strip_l + pad_x, strip_t + 110, strip_r - pad_x, strip_t + 935),
@@ -508,13 +650,14 @@ def build_frame_03_snowman_scrapbook():
     img.alpha_composite(tape_rot, (strip_l + 300, strip_t - 96))
     draw = ImageDraw.Draw(img)
 
-    # Adorable Snowman in bottom-right corner (Ref 2!)
-    _draw_snowman(draw, W - 400, H - 105, 860)
+    # Adorable Snowman + festive wrapped gift in bottom-right corner (Ref 2!)
+    _draw_snowman(draw, W - 385, H - 105, 860)
+    _draw_filled_gift(draw, W - 710, H - 155, 155, box_col=(22, 163, 74, 255), ribbon_col=(254, 240, 138, 255))
 
     # Bottom caption on white strip & snow hill
     _draw_centered_text(draw, 'Merry Christmas 2026', (strip_l + strip_r) // 2, strip_b - 135,
-                        _load_font(86, 'script'), (182, 22, 30, 255))
-    _draw_centered_text(draw, 'CHRISTMAS PHOTOBOOTH', 450, H - 82, _load_font(44, 'sans_bold'), (153, 27, 27, 255))
+                        _load_font(86, 'script'), (204, 26, 34, 255))
+    _draw_centered_text(draw, 'CHRISTMAS PHOTOBOOTH', 450, H - 82, _load_font(44, 'sans_bold'), (185, 28, 28, 255))
 
     return img.resize((1200, 1800), LANCZOS)
 
@@ -540,13 +683,31 @@ def build_frame_04_lights_reindeer():
     # Crisp white top banner behind string lights (Ref 3)
     draw.rectangle([0, 0, W, 196], fill=(255, 255, 255, 255))
 
-    # Scattered crisp falling snow dots across the whole strip
+    # Scattered crisp falling snow dots & snowflakes along edges and footer sky
+    # Drawn via alpha_composite overlay so solid backdrop alpha is never speckled!
+    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
     rng = random.Random(2017)
-    for _ in range(180):
+    for _ in range(210):
         sx = rng.randint(14, W - 14)
         sy = rng.randint(200, H - 180)
         sr = rng.randint(5, 14)
-        draw.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(240, 248, 255, 255))
+        odraw.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(240, 248, 255, 245))
+
+    for sx, sy, sr in [
+        (54, 780, 34), (W - 54, 860, 32), (54, 1950, 34), (W - 54, 2040, 32),
+        (54, 3180, 34), (W - 54, 3240, 32), (185, 3925, 46), (W - 185, 3925, 46),
+    ]:
+        _draw_snowflake(odraw, sx, sy, sr, (255, 255, 255, 235), width=4)
+
+    for gx, gy, gr in [
+        (54, 1378, 22), (W - 54, 1378, 22), (54, 2572, 22), (W - 54, 2572, 22),
+        (135, 4120, 26), (W - 140, 4140, 28), (520, 3845, 20), (W - 520, 3845, 20),
+    ]:
+        _draw_star(odraw, gx, gy, gr, gr * 0.44, fill=(254, 240, 138, 255))
+
+    img = Image.alpha_composite(img, overlay)
+    draw = ImageDraw.Draw(img)
 
     # 3 crisp white-bordered photo slots
     slots = [
@@ -555,6 +716,12 @@ def build_frame_04_lights_reindeer():
         (110, 2605, W - 110, 3735),
     ]
     _cut_transparent_slots(img, slots, border_color=(255, 255, 255, 255), border_w=16)
+
+    # Delicate snow-white dots & golden stars in horizontal gutters between photos
+    draw = ImageDraw.Draw(img)
+    for gy in (1378, 2572):
+        for gx in (380, W // 2, W - 380):
+            _draw_star(draw, gx, gy, 15, 6.5, fill=(254, 240, 138, 255))
 
     # Top colorful glowing Christmas string lights curving over photo 1 (Ref 3!)
     wire_pts = []
@@ -572,7 +739,6 @@ def build_frame_04_lights_reindeer():
     for i, bx in enumerate(range(130, W - 90, 245)):
         by = int(118 + 56 * math.sin(bx / W * math.pi * 2.15))
         bcol = bulb_colors[i % len(bulb_colors)]
-        # Soft glow
         gdraw.ellipse([bx - 56, by - 20, bx + 56, by + 92], fill=(bcol[0], bcol[1], bcol[2], 125))
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=22))
     img = Image.alpha_composite(img, glow_layer)
@@ -583,13 +749,11 @@ def build_frame_04_lights_reindeer():
         bcol = bulb_colors[i % len(bulb_colors)]
         draw.rectangle([bx - 12, by - 4, bx + 12, by + 16], fill=(24, 92, 54, 255))
         draw.ellipse([bx - 24, by + 12, bx + 24, by + 72], fill=bcol)
-        draw.ellipse([bx - 10, by + 24, bx, by + 40], fill=(255, 255, 255, 180))
+        draw.ellipse([bx - 10, by + 24, bx, by + 40], fill=(255, 255, 255, 255))
 
-    # Footer snowy hills + distant pines + decorated tree + reindeer (Ref 3!)
-    # Distant dark blue pine silhouettes
+    # Footer snowy hills + distant pines + illustrated tree + reindeer + gifts (Ref 3!)
     for px, ph in [(160, 280), (320, 220), (W - 220, 310), (W - 90, 230)]:
         draw.polygon([(px, H - 170 - ph), (px - ph * 0.36, H - 170), (px + ph * 0.36, H - 170)], fill=(54, 86, 122, 255))
-    # Snowy lavender-white hill at bottom
     draw.pieslice([-220, H - 300, W + 220, H + 420], 180, 360, fill=(224, 232, 252, 255))
     draw.rectangle([0, H - 120, W, H], fill=(224, 232, 252, 255))
 
@@ -597,14 +761,18 @@ def build_frame_04_lights_reindeer():
         _draw_rich_christmas_tree(draw, W // 2 - 40, H - 175, 760)
     draw = ImageDraw.Draw(img)
     _draw_filled_reindeer(draw, W // 2 + 275, H - 160, 440)
+    _draw_filled_gift(draw, 540, H - 155, 130, box_col=(220, 38, 38, 255), ribbon_col=(254, 240, 138, 255))
 
-    # Festive Christmas Party Typography (Ref 3)
-    _draw_centered_text(draw, 'MERRY & BRIGHT EDITION', W // 2, 3845, _load_font(62, 'sans_light'), (255, 255, 255, 245))
-    _draw_centered_text(draw, 'Christmas', W // 2, 4050, _load_font(290, 'script'),
+    # Festive Christmas Party Typography (Ref 3) rendered on clean alpha_composite layer
+    text_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    tdraw = ImageDraw.Draw(text_layer)
+    _draw_centered_text(tdraw, 'MERRY & BRIGHT EDITION', W // 2, 3845, _load_font(62, 'sans_light'), (255, 255, 255, 255))
+    _draw_centered_text(tdraw, 'Christmas', W // 2, 4050, _load_font(290, 'script'),
                         (255, 255, 255, 255), shadow_fill=(35, 56, 82, 165), shadow_offset=(4, 6))
-    _draw_centered_text(draw, 'PARTY', 320, 4290, _load_font(104, 'sans_light'), (255, 255, 255, 255))
-    _draw_centered_text(draw, '2026', 310, 4415, _load_font(104, 'sans_light'), (255, 255, 255, 255))
-    _draw_centered_text(draw, 'ChristmasPhotobooth.com', W // 2, H - 62, _load_font(50, 'sans'), (104, 124, 168, 255))
+    _draw_centered_text(tdraw, 'PARTY', 320, 4290, _load_font(104, 'sans_light'), (255, 255, 255, 255))
+    _draw_centered_text(tdraw, '2026', 310, 4415, _load_font(104, 'sans_light'), (255, 255, 255, 255))
+    _draw_centered_text(tdraw, 'ChristmasPhotobooth.com', W // 2, H - 62, _load_font(50, 'sans'), (104, 124, 168, 255))
+    img = Image.alpha_composite(img, text_layer)
 
     return img.resize((900, 2400), LANCZOS)
 
@@ -616,9 +784,10 @@ def build_frame_04_lights_reindeer():
 def build_frame_05_editorial_green_red():
     S = 2
     W, H = 1200 * S, 1600 * S
-    pine = (20, 76, 46, 255)
-    crimson = (179, 48, 48, 255)
-    cream = (242, 233, 214, 255)
+    pine = (20, 82, 50, 255)
+    crimson = (186, 44, 46, 255)
+    cream = (246, 237, 219, 255)
+    gold = (250, 204, 21, 255)
 
     img = Image.new('RGBA', (W, H), pine)
     draw = ImageDraw.Draw(img)
@@ -626,24 +795,33 @@ def build_frame_05_editorial_green_red():
     # Split background: Top Pine Green (~46%) + Bottom Festive Crimson (~54%) (Ref 4!)
     split_y = int(H * 0.465)
     draw.rectangle([0, split_y, W, H], fill=crimson)
+    # Subtle golden hairline & sweeping cream ribbons + sparkles on clean overlay
+    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    odraw.line([(0, split_y), (W, split_y)], fill=(254, 240, 138, 175), width=6)
 
-    # Sweeping cream-ribbon curves (Ref 4 right-side ribbons!)
-    draw.arc([W - 560, -240, W + 460, 740], 110, 245, fill=cream, width=96)
-    draw.arc([W - 760, H - 660, W + 320, H + 520], 150, 275, fill=cream, width=96)
+    # Sweeping cream-ribbon curves (Ref 4!)
+    odraw.arc([W - 560, -240, W + 460, 740], 110, 245, fill=cream, width=96)
+    odraw.arc([W - 760, H - 660, W + 320, H + 520], 150, 275, fill=cream, width=96)
+    odraw.arc([-420, -220, 480, 520], 300, 75, fill=(246, 237, 219, 105), width=42)
 
-    # Editorial 4-point cream sparkles on green & crimson panels (Ref 4!)
+    # Editorial 4-point cream & gold sparkles + crisp snow dots around all edges (all cleanly inside margins!)
     sparkles = [
-        (1780, 70, 26), (W - 80, 560, 20), (W - 70, 1210, 22),
-        (1040, 2170, 52), (1140, 2275, 22), (240, 2990, 46),
-        (1080, 3035, 56), (1165, 2945, 22), (W - 140, 2890, 36),
+        (1780, 72, 32), (W - 70, 560, 26), (W - 70, 1210, 28), (70, 560, 26),
+        (70, 1280, 24), (70, 2120, 32), (1040, 2165, 52), (1140, 2270, 24),
+        (240, 2990, 46), (1080, 3035, 56), (1165, 2945, 24), (W - 70, 2910, 26),
+        (560, 76, 24), (1160, 76, 28), (240, 76, 26), (W - 240, 76, 28),
     ]
-    for sx, sy, sr in sparkles:
-        _draw_sparkle_4pt(draw, sx, sy, sr, cream)
+    for i, (sx, sy, sr) in enumerate(sparkles):
+        _draw_sparkle_4pt(odraw, sx, sy, sr, gold if i % 4 == 0 else cream)
+
+    for sx, sy, sr in [(70, 240, 28), (W - 70, 260, 28), (70, 2680, 30), (W - 70, 2420, 28)]:
+        _draw_snowflake(odraw, sx, sy, sr, (246, 237, 219, 200), width=4)
+
+    img = Image.alpha_composite(img, overlay)
+    draw = ImageDraw.Draw(img)
 
     # Asymmetric 3-Photo Editorial Grid with crisp white borders (Ref 4!)
-    # Pose 1: Large tall portrait hero on top-left (straddling green & red!)
-    # Pose 2: Upper-right crisp landscape/square photo
-    # Pose 3: Lower-right crisp landscape/square photo
     pad = 152
     gap = 70
     left_col_r = 1210
@@ -654,13 +832,18 @@ def build_frame_05_editorial_green_red():
         (right_col_l, 1615, W - pad, H - 152),         # Pose 3 (Lower Right)
     ]
     _cut_transparent_slots(img, slots, border_color=(255, 255, 255, 255), border_w=20)
+    draw = ImageDraw.Draw(img)
 
-    # Bottom-Left Editorial Serif Typography (Ref 4!)
+    # Chic editorial mistletoe illustration, holly & festive gift on bottom-left crimson panel!
     tx = (pad + left_col_r) // 2
+    _draw_mistletoe_editorial(draw, tx, 2145, s=1.45, col=cream)
     _draw_centered_text(draw, 'Enchanting Mistletoe', tx, 2320, _load_font(62, 'sans'), cream)
     _draw_centered_text(draw, 'Christmas', tx, 2500, _load_font(184, 'serif_bold'), cream)
     _draw_centered_text(draw, 'Party', tx, 2690, _load_font(184, 'serif_bold'), cream)
-    _draw_centered_text(draw, 'December 25, 2026', tx, 2865, _load_font(60, 'sans'), cream)
+    draw.line([(tx - 190, 2795), (tx + 190, 2795)], fill=gold, width=4)
+    _draw_centered_text(draw, 'December 25, 2026', tx, 2875, _load_font(60, 'sans'), cream)
+    _doodle_holly(draw, 250, 2165, s=1.55, col=cream, w=4)
+    _draw_filled_gift(draw, tx, 3075, 118, box_col=(20, 82, 50, 255), ribbon_col=gold)
 
     return img.resize((1200, 1600), LANCZOS)
 
