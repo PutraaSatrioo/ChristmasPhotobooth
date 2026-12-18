@@ -47,6 +47,7 @@
   let currentLocalUrl = '';
   let currentLocalQr = '';
   let activeResultTab = 'frame';
+  let bgDrivePollTimer = null;
 
   let snowEnabled = true;
   let sfxEnabled = true;
@@ -680,8 +681,55 @@
     }
   }
 
+  function updateBgDriveStatus(state, note) {
+    const box = document.getElementById('qr-bg-status');
+    const txt = document.getElementById('qr-bg-text');
+    if (!box || !txt) return;
+    if (!note || state === 'idle') {
+      box.hidden = true;
+      return;
+    }
+    txt.textContent = note;
+    box.classList.toggle('is-complete', state === 'complete');
+    box.hidden = false;
+  }
+
+  function pollBackgroundDriveUpload(jobId) {
+    clearTimeout(bgDrivePollTimer);
+    if (!jobId || jobId !== currentJobId) return;
+    bgDrivePollTimer = setTimeout(async () => {
+      if (jobId !== currentJobId) return;
+      try {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (jobId !== currentJobId) return;
+
+        if (data.qr_base64 && !currentDriveQr) {
+          currentDriveUrl = data.drive_url || '';
+          currentDriveQr = data.qr_base64;
+          renderHeroQr();
+        }
+        updateBgDriveStatus(data.drive_upload_state, data.drive_upload_note);
+
+        if (data.drive_error && !currentDriveQr) {
+          const alertBox = document.getElementById('qr-hero-alert');
+          if (alertBox) {
+            alertBox.textContent = data.drive_error;
+            alertBox.hidden = false;
+          }
+        }
+
+        if (data.drive_upload_state === 'uploading_background') {
+          pollBackgroundDriveUpload(jobId);
+        }
+      } catch (_) {}
+    }, 1200);
+  }
+
   function showCompletedResult(jobId, data) {
     processingModal.hidden = true;
+    clearTimeout(bgDrivePollTimer);
     currentJobId = jobId;
     currentResultData = data;
     currentDriveUrl = data.drive_url || '';
@@ -710,8 +758,13 @@
 
     switchResultTab('frame');
     renderHeroQr();
+    updateBgDriveStatus(data.drive_upload_state, data.drive_upload_note);
     showStage('result');
     playChristmasJingle();
+
+    if (data.drive_upload_state === 'uploading_background') {
+      pollBackgroundDriveUpload(jobId);
+    }
   }
 
   document.getElementById('btn-retry-drive')?.addEventListener('click', async () => {
@@ -791,6 +844,7 @@
 
   // Start New Session -> Directly back to Live Camera Mirror!
   document.getElementById('btn-new-session')?.addEventListener('click', () => {
+    clearTimeout(bgDrivePollTimer);
     capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });
     capturedShots = [null, null, null];
     currentJobId = null;

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='4') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='5') }}">
 </head>
 <body>
   <!-- Layered Falling Snow Canvas -->
@@ -280,6 +280,10 @@
           </div>
 
           <a id="qr-hero-link" class="qr-hero-link" href="#" target="_blank" rel="noopener" hidden>Buka Folder Google Drive &nearr;</a>
+          <div class="qr-bg-status" id="qr-bg-status" hidden>
+            <span class="bg-status-dot" id="qr-bg-dot"></span>
+            <span id="qr-bg-text">Mengunggah file lainnya di latar belakang...</span>
+          </div>
           <p class="qr-hero-alert" id="qr-hero-alert" hidden></p>
           <button id="btn-retry-drive" class="retry-drive-btn" type="button" hidden>COBA UNGGAH GOOGLE DRIVE LAGI</button>
         </div>
@@ -394,6 +398,6 @@
     window.CHRISTMAS_DRIVE_STATUS = {{ drive_status | tojson }};
     window.CHRISTMAS_AI_STATUS = {{ ai_status | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='4') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='5') }}"></script>
 </body>
 </html>

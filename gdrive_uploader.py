@@ -35,11 +35,18 @@ def get_parent_folder_id():
 
 
 def get_drive_status():
-    """Inspect current Google Drive configuration mode (GAS Webhook or OAuth)."""
+    """Inspect current Google Drive configuration mode (OAuth Fast-Stream or GAS Webhook)."""
     gas_url = os.environ.get('GAS_WEBHOOK_URL', '').strip()
     folder_id = get_parent_folder_id()
     has_token = os.path.isfile(TOKEN_FILE) or bool(os.environ.get('GDRIVE_TOKEN_JSON', '').strip())
     has_client = os.path.isfile(OAUTH_CLIENT_FILE)
+    if folder_id and has_token:
+        return {
+            'configured': True,
+            'mode': 'oauth_fast',
+            'label': 'Google Drive Aktif (Instant QR + Background Upload)',
+            'folder_id': folder_id,
+        }
     if gas_url:
         return {
             'configured': True,
@@ -47,11 +54,11 @@ def get_drive_status():
             'label': 'Google Drive Aktif (Pixora GAS Webhook)',
             'folder_id': folder_id,
         }
-    if folder_id and (has_token or has_client):
+    if folder_id and has_client:
         return {
             'configured': True,
             'mode': 'oauth',
-            'label': 'Google Drive Aktif (Pixora OAuth API)',
+            'label': 'Google Drive Aktif (OAuth API)',
             'folder_id': folder_id,
         }
     return {
@@ -289,6 +296,102 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
         'email_sent': bool(data.get('email_sent', bool(clean_email))),
         'email_sent_to': clean_email or None,
     }
+
+
+def create_session_folder_and_upload_primary(job_id, job_path, guest_name):
+    """
+    Phase 1 (Fast QR): Create public Drive folder + upload ONLY primary photostrip first,
+    returning drive_url & qr_base64 immediately so user can scan QR without waiting for GIF/Story/ZIP!
+    """
+    parent_id = get_parent_folder_id()
+    has_token = os.path.isfile(TOKEN_FILE) or bool(os.environ.get('GDRIVE_TOKEN_JSON', '').strip())
+    if not (parent_id and has_token):
+        return None
+
+    try:
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+
+        service = build('drive', 'v3', credentials=_get_oauth_credentials())
+        folder_metadata = {
+            'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
+            'mimeType': 'application/vnd.google-apps.folder',
+            'parents': [parent_id],
+        }
+        folder = service.files().create(body=folder_metadata, fields='id').execute()
+        folder_id = folder['id']
+
+        service.permissions().create(
+            fileId=folder_id,
+            body={'type': 'anyone', 'role': 'reader'},
+        ).execute()
+
+        # Upload primary photostrip immediately (~200KB, <1s) so folder already has the strip when QR is scanned
+        primary_path = os.path.join(job_path, 'christmas-frame.jpg')
+        uploaded_names = []
+        if os.path.isfile(primary_path):
+            metadata = {'name': 'christmas-frame.jpg', 'parents': [folder_id]}
+            media = MediaFileUpload(primary_path, mimetype='image/jpeg', resumable=False)
+            service.files().create(body=metadata, media_body=media, fields='id').execute()
+            uploaded_names.append('christmas-frame.jpg')
+
+        drive_url = f'https://drive.google.com/drive/folders/{folder_id}?usp=sharing'
+        return {
+            'success': True,
+            'needs_setup': False,
+            'mode': 'oauth_fast',
+            'folder_id': folder_id,
+            'drive_url': drive_url,
+            'qr_base64': generate_qr_base64(drive_url),
+            'uploaded_files': uploaded_names,
+        }
+    except Exception as exc:
+        print(f'[Google Drive Fast-Phase1] Fallback needed: {_google_api_error(exc)}', file=sys.stderr)
+        return None
+
+
+def upload_remaining_files_to_folder(folder_id, job_path, on_progress=None):
+    """
+    Phase 2 (Background): Upload remaining deliverables (GIF, Story, Original, ZIP)
+    into the already-created Google Drive folder while the guest is already scanning the QR!
+    """
+    remaining_files = [
+        ('christmas-loop.gif', 'image/gif', 'GIF Natal'),
+        ('christmas-story.jpg', 'image/jpeg', 'Story 1080x1920'),
+        ('christmas-frame-original.jpg', 'image/jpeg', 'Frame Original'),
+        ('christmas-semua-foto.zip', 'application/zip', 'Paket ZIP'),
+    ]
+    existing = [item for item in remaining_files if os.path.isfile(os.path.join(job_path, item[0]))]
+    total = len(existing) + 1  # +1 for already-uploaded christmas-frame.jpg
+    done = 1
+    if on_progress:
+        on_progress(done, total, 'QR siap di-scan! Mengunggah GIF & Story di latar belakang...')
+
+    try:
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+
+        service = build('drive', 'v3', credentials=_get_oauth_credentials())
+        for filename, mimetype, label in existing:
+            file_path = os.path.join(job_path, filename)
+            if not os.path.isfile(file_path):
+                continue
+            if on_progress:
+                on_progress(done, total, f'Mengunggah {label} di latar belakang ({done}/{total})...')
+            metadata = {'name': filename, 'parents': [folder_id]}
+            media = MediaFileUpload(file_path, mimetype=mimetype, resumable=True)
+            service.files().create(body=metadata, media_body=media, fields='id').execute()
+            done += 1
+            if on_progress:
+                on_progress(done, total, f'{label} tersimpan ({done}/{total})...')
+
+        if on_progress:
+            on_progress(total, total, 'Semua foto (Photostrip, GIF, Story & ZIP) sudah lengkap di Google Drive!')
+        return {'success': True, 'uploaded_count': done, 'total_count': total}
+    except Exception as exc:
+        detail = _google_api_error(exc)
+        print(f'[Google Drive Fast-Phase2] Gagal mengunggah file sisa: {detail}', file=sys.stderr)
+        return {'success': False, 'error': detail}
 
 
 def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):

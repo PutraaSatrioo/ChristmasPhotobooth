@@ -1074,13 +1074,38 @@ def _add_christmas_gif_overlay(image, frame_idx=0, total_frames=9):
     return base.convert('RGB')
 
 
-def _make_outputs(job_path, original_paths, styled_paths, frame_rel_path=None):
-    # 1. Animated Christmas GIF: falling snow + twinkling stars + fairy lights + bottom snowbank & mini tree!
+def _compose_frame_only(job_path, photo_paths, frame_rel_path=None):
+    """Compose primary christmas-frame.jpg immediately so Phase 1 Drive upload can start in parallel!"""
+    source_frame_rgba, slots, slot_masks = _get_frame_template(frame_rel_path=frame_rel_path)
+
+    def _compose_strip(photo_list):
+        if source_frame_rgba.getextrema()[3][0] < 255:
+            base = Image.new('RGB', source_frame_rgba.size, (255, 255, 255))
+            for photo_path, (left, top, right, bottom) in zip(photo_list, slots):
+                with Image.open(photo_path) as p_im:
+                    fitted = _cover_image(p_im, (right - left, bottom - top))
+                base.paste(fitted, (left, top))
+            return Image.alpha_composite(base.convert('RGBA'), source_frame_rgba).convert('RGB')
+        out = source_frame_rgba.convert('RGB').copy()
+        for photo_path, (left, top, right, bottom), mask_img in zip(photo_list, slots, slot_masks):
+            with Image.open(photo_path) as p_im:
+                fitted = _cover_image(p_im, (right - left, bottom - top))
+            out.paste(fitted, (left, top), mask_img)
+        return out
+
+    frame_styled = _compose_strip(photo_paths)
+    jpg_frame_path = os.path.join(job_path, 'christmas-frame.jpg')
+    frame_styled.save(jpg_frame_path, quality=94, optimize=True)
+    return frame_styled, jpg_frame_path
+
+
+def _make_secondary_outputs(job_path, photo_paths, frame_styled, jpg_frame_path):
+    """Render animated Christmas GIF, 1080x1920 Story, and complete ZIP bundle."""
     gif_frames = []
     ticks_per_shot = 3
-    total_frames = len(styled_paths) * ticks_per_shot
+    total_frames = len(photo_paths) * ticks_per_shot
     frame_counter = 0
-    for st_p in styled_paths:
+    for st_p in photo_paths:
         with Image.open(st_p) as im:
             rgb = _cover_image(im, (720, 540))
         for _ in range(ticks_per_shot):
@@ -1098,53 +1123,57 @@ def _make_outputs(job_path, original_paths, styled_paths, frame_rel_path=None):
         optimize=True,
     )
 
-    # 2. Christmas Photostrip Frame (3 shots directly in order 0, 1, 2)
-    source_frame_rgba, slots, slot_masks = _get_frame_template(frame_rel_path=frame_rel_path)
-
-    def _compose_strip(photo_list):
-        if source_frame_rgba.getextrema()[3][0] < 255:
-            base = Image.new('RGB', source_frame_rgba.size, (255, 255, 255))
-            # Fill each detected bounding box cleanly, then alpha-composite the PNG frame over top
-            # so overlapping washi tape, string lights, or borders sit crisply above the photos!
-            for photo_path, (left, top, right, bottom) in zip(photo_list, slots):
-                with Image.open(photo_path) as p_im:
-                    fitted = _cover_image(p_im, (right - left, bottom - top))
-                base.paste(fitted, (left, top))
-            return Image.alpha_composite(base.convert('RGBA'), source_frame_rgba).convert('RGB')
-        out = source_frame_rgba.convert('RGB').copy()
-        for photo_path, (left, top, right, bottom), mask_img in zip(photo_list, slots, slot_masks):
-            with Image.open(photo_path) as p_im:
-                fitted = _cover_image(p_im, (right - left, bottom - top))
-            out.paste(fitted, (left, top), mask_img)
-        return out
-
-    frame_styled = _compose_strip(styled_paths)
-    jpg_frame_path = os.path.join(job_path, 'christmas-frame.jpg')
-    frame_styled.save(jpg_frame_path, quality=94, optimize=True)
-
-    frame_orig = _compose_strip(original_paths)
-    jpg_orig_path = os.path.join(job_path, 'christmas-frame-original.jpg')
-    frame_orig.save(jpg_orig_path, quality=94, optimize=True)
-
-    # 3. Vertical 1080x1920 Story Image
     story_img = _make_story_1080x1920(frame_styled)
     story_path = os.path.join(job_path, 'christmas-story.jpg')
     story_img.save(story_path, quality=94, optimize=True)
 
-    # 4. Complete ZIP bundle
     zip_path = os.path.join(job_path, 'christmas-semua-foto.zip')
     with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(jpg_frame_path, arcname='christmas-frame.jpg')
-        zipf.write(jpg_orig_path, arcname='christmas-frame-original.jpg')
         zipf.write(story_path, arcname='christmas-story-1080x1920.jpg')
         zipf.write(gif_path, arcname='christmas-loop.gif')
-        for idx, orig_p in enumerate(original_paths):
+        for idx, orig_p in enumerate(photo_paths):
             ext = os.path.splitext(orig_p)[1] or '.jpg'
-            zipf.write(orig_p, arcname=f'foto_asli_{idx + 1:02d}{ext}')
-        for idx, st_p in enumerate(styled_paths):
-            zipf.write(st_p, arcname=f'foto_natal_{idx + 1:02d}.jpg')
+            zipf.write(orig_p, arcname=f'foto_natal_{idx + 1:02d}{ext}')
 
-    return gif_path, jpg_frame_path, story_path, zip_path
+    return gif_path, story_path, zip_path
+
+
+def _background_drive_phase2(job_id, folder_id, job_path):
+    """Upload remaining GIF, Story, and ZIP into the already-open Drive folder while user scans QR!"""
+    def _on_prog(done, total, msg):
+        with JOBS_LOCK:
+            if job_id in JOBS:
+                JOBS[job_id]['drive_upload_done'] = done
+                JOBS[job_id]['drive_upload_total'] = total
+                JOBS[job_id]['drive_upload_note'] = msg
+
+    res = gdrive_uploader.upload_remaining_files_to_folder(folder_id, job_path, on_progress=_on_prog)
+    with JOBS_LOCK:
+        if job_id in JOBS:
+            if res.get('success'):
+                JOBS[job_id]['drive_upload_state'] = 'complete'
+                JOBS[job_id]['drive_upload_note'] = 'Semua file (Photostrip, GIF, Story & ZIP) sudah lengkap di Google Drive!'
+            else:
+                JOBS[job_id]['drive_upload_state'] = 'partial'
+                JOBS[job_id]['drive_upload_note'] = 'Photostrip tersimpan di Drive (sebagian file gagal diunggah).'
+
+
+def _background_drive_full(job_id, job_path, session_label):
+    """Non-blocking background Drive upload fallback (e.g., GAS Webhook when OAuth token is absent)."""
+    res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label)
+    with JOBS_LOCK:
+        if job_id not in JOBS:
+            return
+        if res.get('success'):
+            JOBS[job_id]['drive_url'] = res['drive_url']
+            JOBS[job_id]['qr_base64'] = res['qr_base64']
+            JOBS[job_id]['drive_upload_state'] = 'complete'
+            JOBS[job_id]['drive_upload_note'] = 'Semua file sudah tersimpan di Google Drive!'
+            JOBS[job_id].pop('drive_error', None)
+        else:
+            JOBS[job_id]['drive_upload_state'] = 'error'
+            JOBS[job_id]['drive_error'] = res.get('message') or res.get('error')
 
 
 def _update_progress(job_id, phase, pct):
@@ -1154,29 +1183,50 @@ def _update_progress(job_id, phase, pct):
 
 
 def run_job(job_id, image_paths, frame_rel_path=None):
+    from concurrent.futures import ThreadPoolExecutor
+
     _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
 
     try:
-        # Photobooth biasa: pertahankan foto asli yang jernih & natural (EXIF-corrected) tanpa ubah style/AI
+        # 1. Clean EXIF-corrected original photos
         clean_paths = []
         for idx, image_path in enumerate(image_paths):
-            _update_progress(job_id, f'Menyiapkan foto {idx + 1} dari 3...', 18 + idx * 16)
+            _update_progress(job_id, f'Menyiapkan foto {idx + 1} dari 3...', 14 + idx * 12)
             out_path = os.path.join(processed_dir, f'christmas_{idx + 1:02d}.jpg')
             with Image.open(image_path) as raw:
                 rgb = ImageOps.exif_transpose(raw).convert('RGB')
                 rgb.save(out_path, format='JPEG', quality=95, optimize=True)
             clean_paths.append(out_path)
 
-        _update_progress(job_id, 'Menyusun Photostrip Natal, GIF & Story...', 70)
-        gif_path, jpg_frame_path, story_path, zip_path = _make_outputs(
-            job_path, clean_paths, clean_paths, frame_rel_path=frame_rel_path
-        )
+        # 2. Compose primary Photostrip FIRST so Drive Phase 1 can run in parallel with GIF/Story/ZIP!
+        _update_progress(job_id, 'Menyusun Photostrip Natal & menyiapkan QR Drive...', 52)
+        frame_styled, jpg_frame_path = _compose_frame_only(job_path, clean_paths, frame_rel_path=frame_rel_path)
 
         stamp = time.strftime('%Y-%m-%d %H-%M')
         session_label = f'Natal {stamp}'
+        drive_cfg = gdrive_uploader.get_drive_status()
+
+        # Run Fast Drive Phase 1 (folder + primary photostrip -> instant QR!) IN PARALLEL with GIF/Story/ZIP
+        phase1_res = None
+        if drive_cfg.get('configured') and not os.environ.get('VERCEL'):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                phase1_fut = pool.submit(
+                    gdrive_uploader.create_session_folder_and_upload_primary,
+                    job_id, job_path, session_label,
+                )
+                sec_fut = pool.submit(
+                    _make_secondary_outputs, job_path, clean_paths, frame_styled, jpg_frame_path,
+                )
+                _update_progress(job_id, 'Membuat GIF bintang Natal & QR Google Drive...', 76)
+                sec_fut.result()
+                phase1_res = phase1_fut.result()
+        else:
+            _update_progress(job_id, 'Membuat GIF bintang Natal & Story...', 76)
+            _make_secondary_outputs(job_path, clean_paths, frame_styled, jpg_frame_path)
+
         done_payload = {
             'status': 'done',
             'gif': 'christmas-loop.gif',
@@ -1186,18 +1236,51 @@ def run_job(job_id, image_paths, frame_rel_path=None):
             'guest_name': session_label,
             'progress': 100,
             'phase': 'Selesai! Selamat Natal!',
+            'drive_upload_state': 'idle',
+            'drive_upload_note': '',
         }
 
-        # Auto-upload via Pixora Google Drive API (GAS Webhook / OAuth)
-        drive_cfg = gdrive_uploader.get_drive_status()
+        if phase1_res and phase1_res.get('success'):
+            # INSTANT QR READY! Upload GIF, Story & ZIP silently in background into the same folder!
+            done_payload['drive_url'] = phase1_res['drive_url']
+            done_payload['qr_base64'] = phase1_res['qr_base64']
+            done_payload['drive_upload_state'] = 'uploading_background'
+            done_payload['drive_upload_note'] = 'QR sudah bisa di-scan! Mengunggah GIF & Story di latar belakang...'
+            with JOBS_LOCK:
+                JOBS[job_id].update(done_payload)
+            threading.Thread(
+                target=_background_drive_phase2,
+                args=(job_id, phase1_res['folder_id'], job_path),
+                daemon=True,
+            ).start()
+            return
+
+        # Fallback: if OAuth fast-mode wasn't available but GAS/Drive is configured
         if drive_cfg.get('configured'):
-            _update_progress(job_id, 'Mengunggah ke Google Drive & membuat QR Code...', 86)
-            drive_res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label)
-            if drive_res.get('success'):
-                done_payload['drive_url'] = drive_res['drive_url']
-                done_payload['qr_base64'] = drive_res['qr_base64']
-            else:
-                done_payload['drive_error'] = drive_res.get('message') or drive_res.get('error')
+            if os.environ.get('VERCEL'):
+                drive_res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label)
+                if drive_res.get('success'):
+                    done_payload['drive_url'] = drive_res['drive_url']
+                    done_payload['qr_base64'] = drive_res['qr_base64']
+                    done_payload['drive_upload_state'] = 'complete'
+                else:
+                    done_payload['drive_error'] = drive_res.get('message') or drive_res.get('error')
+                    done_payload['drive_upload_state'] = 'error'
+                with JOBS_LOCK:
+                    JOBS[job_id].update(done_payload)
+                return
+
+            # Non-blocking background upload so user immediately sees results without waiting!
+            done_payload['drive_upload_state'] = 'uploading_background'
+            done_payload['drive_upload_note'] = 'Mengunggah ke Google Drive di latar belakang...'
+            with JOBS_LOCK:
+                JOBS[job_id].update(done_payload)
+            threading.Thread(
+                target=_background_drive_full,
+                args=(job_id, job_path, session_label),
+                daemon=True,
+            ).start()
+            return
 
         with JOBS_LOCK:
             JOBS[job_id].update(done_payload)

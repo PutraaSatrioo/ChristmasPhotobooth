@@ -1462,6 +1462,40 @@ body.is-capturing-fullscreen .mirror-camera-frame {
   color: var(--pine-dark);
 }
 
+.qr-bg-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 600;
+  max-width: 100%;
+}
+
+.qr-bg-status.is-complete {
+  background: var(--pine-soft);
+  border-color: #86efac;
+  color: var(--pine-dark);
+}
+
+.bg-status-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  animation: pulseDot 1s infinite alternate;
+}
+
+.qr-bg-status.is-complete .bg-status-dot {
+  background: #16a34a;
+  animation: none;
+}
+
 .qr-hero-alert {
   margin: 0;
   padding: 8px 12px;
