@@ -1,0 +1,556 @@
+/* ========================================================================= */
+/* ANIMATED 2D FLAT LINELESS CHRISTMAS BACKGROUND SCENE (#bg-festive-scene)  */
+/* Matches the soft lineless pastel vector style of static/christmas-tree.png*/
+/* ========================================================================= */
+
+.bg-festive-scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  z-index: 5;
+  opacity: 1;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* Hide cleanly during true edge-to-edge fullscreen 3-pose capture */
+body.is-capturing-fullscreen .bg-festive-scene {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.bg-festive-scene svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 1. SOFT BOKEH GLOW ORBS & DRIFTING PASTEL SNOW CLOUDS                     */
+/* ------------------------------------------------------------------------- */
+
+.bg-sky-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bg-bokeh-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bgBokehFloat 9s ease-in-out infinite alternate;
+}
+
+.bg-bokeh-orb.orb-1 {
+  top: 6%;
+  left: 10%;
+  width: 170px;
+  height: 170px;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.34) 0%, rgba(254, 240, 138, 0) 70%);
+  animation-duration: 8.5s;
+}
+
+.bg-bokeh-orb.orb-2 {
+  top: 12%;
+  right: 12%;
+  width: 210px;
+  height: 210px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 70%);
+  animation-duration: 10.5s;
+  animation-delay: -2.2s;
+}
+
+.bg-bokeh-orb.orb-3 {
+  top: 44%;
+  left: 3%;
+  width: 140px;
+  height: 140px;
+  background: radial-gradient(circle, rgba(167, 243, 208, 0.28) 0%, rgba(167, 243, 208, 0) 72%);
+  animation-duration: 9.2s;
+  animation-delay: -4.1s;
+}
+
+.bg-bokeh-orb.orb-4 {
+  top: 52%;
+  right: 4%;
+  width: 155px;
+  height: 155px;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.30) 0%, rgba(254, 240, 138, 0) 72%);
+  animation-duration: 11s;
+  animation-delay: -1.6s;
+}
+
+.bg-bokeh-orb.orb-5 {
+  bottom: 22%;
+  left: 48%;
+  width: 240px;
+  height: 240px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 241, 242, 0.26) 0%, rgba(255, 241, 242, 0) 70%);
+  animation-duration: 12s;
+  animation-delay: -3.5s;
+}
+
+@keyframes bgBokehFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(14px, -16px, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+.bg-cloud {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.bg-cloud.cloud-1 {
+  top: 7%;
+  left: -180px;
+  width: 185px;
+  animation: bgCloudDrift 38s linear infinite;
+}
+
+.bg-cloud.cloud-2 {
+  top: 17%;
+  left: -220px;
+  width: 145px;
+  opacity: 0.34;
+  animation: bgCloudDrift 48s linear -18s infinite;
+}
+
+.bg-cloud.cloud-3 {
+  top: 28%;
+  left: -200px;
+  width: 125px;
+  opacity: 0.28;
+  animation: bgCloudDrift 54s linear -33s infinite;
+}
+
+@keyframes bgCloudDrift {
+  0% {
+    transform: translate3d(-12vw, 0, 0);
+  }
+  50% {
+    transform: translate3d(54vw, -8px, 0);
+  }
+  100% {
+    transform: translate3d(122vw, 2px, 0);
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 2. TWINKLING 2D GOLDEN STARS & DIAMOND SPARKLES                           */
+/* ------------------------------------------------------------------------- */
+
+.bg-stars-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bg-star {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bgStarTwinkle 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.68));
+}
+
+.bg-star.star-1 { top: 6%;  left: 6%;   width: 26px; animation-duration: 2.9s; animation-delay: 0s; }
+.bg-star.star-2 { top: 14%; left: 19%;  width: 16px; animation-duration: 3.6s; animation-delay: -1.1s; }
+.bg-star.star-3 { top: 8%;  left: 36%;  width: 20px; animation-duration: 3.1s; animation-delay: -0.6s; }
+.bg-star.star-4 { top: 5%;  right: 34%; width: 18px; animation-duration: 3.8s; animation-delay: -2.0s; }
+.bg-star.star-5 { top: 11%; right: 17%; width: 24px; animation-duration: 2.7s; animation-delay: -0.4s; }
+.bg-star.star-6 { top: 7%;  right: 6%;  width: 22px; animation-duration: 3.4s; animation-delay: -1.5s; }
+.bg-star.star-7 { top: 36%; left: 2.2%; width: 20px; animation-duration: 3.0s; animation-delay: -0.9s; }
+.bg-star.star-8 { top: 41%; right: 2.2%; width: 20px; animation-duration: 3.3s; animation-delay: -1.8s; }
+.bg-star.star-9 { bottom: 32%; left: 4%; width: 18px; animation-duration: 2.8s; animation-delay: -2.3s; }
+.bg-star.star-10 { bottom: 34%; right: 4%; width: 18px; animation-duration: 3.5s; animation-delay: -0.7s; }
+
+@keyframes bgStarTwinkle {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.76) rotate(-8deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(12deg);
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 3. GLIDING 2D CARTOON SANTA SLEIGH & RUDOLPH REINDEER ARC                 */
+/* ------------------------------------------------------------------------- */
+
+.bg-santa-track {
+  position: absolute;
+  top: 4.5%;
+  left: 0;
+  width: 100%;
+  height: 150px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.bg-santa-sleigh {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 235px;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 8px 14px rgba(153, 27, 27, 0.22));
+  animation: bgSantaGlideArc 22s linear infinite;
+}
+
+.bg-santa-sleigh .rudolph-nose-glow {
+  animation: bgNosePulse 1.1s ease-in-out infinite alternate;
+}
+
+.bg-santa-sleigh .sleigh-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bgTrailSparkle 1.4s ease-in-out infinite alternate;
+}
+
+.bg-santa-sleigh .sleigh-sparkle.sp-2 {
+  animation-delay: 0.45s;
+}
+
+.bg-santa-sleigh .sleigh-sparkle.sp-3 {
+  animation-delay: 0.9s;
+}
+
+@keyframes bgSantaGlideArc {
+  0% {
+    transform: translate3d(-260px, 34px, 0) rotate(-7deg) scale(0.92);
+    opacity: 0;
+  }
+  7% {
+    opacity: 0.96;
+  }
+  25% {
+    transform: translate3d(24vw, -8px, 0) rotate(-3deg) scale(0.98);
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(50vw, -22px, 0) rotate(1deg) scale(1.02);
+    opacity: 1;
+  }
+  75% {
+    transform: translate3d(76vw, -4px, 0) rotate(5deg) scale(0.98);
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(calc(100vw + 280px), 36px, 0) rotate(8deg) scale(0.92);
+    opacity: 0;
+  }
+}
+
+@keyframes bgNosePulse {
+  0% { opacity: 0.4; }
+  100% { opacity: 0.95; }
+}
+
+@keyframes bgTrailSparkle {
+  0% { opacity: 0.3; transform: scale(0.7); }
+  100% { opacity: 1; transform: scale(1.25); }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 4. FLOATING / BOBBING 2D FLAT MARGIN DECORATIONS (LEFT & RIGHT MARGINS)   */
+/* ------------------------------------------------------------------------- */
+
+.bg-margins-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bg-float-item {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 8px 14px rgba(127, 29, 29, 0.2));
+}
+
+/* Left Margin Items */
+.bg-float-item.margin-l-ornament {
+  top: 15%;
+  left: 10px;
+  width: 56px;
+  animation: bgMarginSway 5.2s ease-in-out infinite;
+}
+
+.bg-float-item.margin-l-cane {
+  top: 34%;
+  left: 8px;
+  width: 54px;
+  animation: bgMarginBobLeft 5.8s ease-in-out -1.4s infinite;
+}
+
+.bg-float-item.margin-l-ginger {
+  top: 54%;
+  left: 6px;
+  width: 64px;
+  animation: bgMarginWiggle 4.8s ease-in-out -0.8s infinite;
+}
+
+.bg-float-item.margin-l-peppermint {
+  top: 72%;
+  left: 16px;
+  width: 48px;
+  animation: bgPeppermintSpin 7.4s ease-in-out -2.1s infinite;
+}
+
+/* Right Margin Items */
+.bg-float-item.margin-r-stocking {
+  top: 15%;
+  right: 10px;
+  width: 60px;
+  animation: bgMarginSway 5.5s ease-in-out -1.1s infinite;
+}
+
+.bg-float-item.margin-r-peppermint {
+  top: 35%;
+  right: 14px;
+  width: 50px;
+  animation: bgPeppermintSpin 6.8s ease-in-out -0.5s infinite reverse;
+}
+
+.bg-float-item.margin-r-ginger {
+  top: 53%;
+  right: 8px;
+  width: 62px;
+  animation: bgMarginWiggle 5.1s ease-in-out -2.4s infinite;
+}
+
+.bg-float-item.margin-r-cane {
+  top: 71%;
+  right: 10px;
+  width: 52px;
+  animation: bgMarginBobRight 5.6s ease-in-out -1.7s infinite;
+}
+
+@keyframes bgMarginSway {
+  0%, 100% { transform: translateY(0) rotate(-7deg); }
+  50% { transform: translateY(-10px) rotate(7deg); }
+}
+
+@keyframes bgMarginBobLeft {
+  0%, 100% { transform: translateY(0) rotate(-10deg); }
+  50% { transform: translateY(-12px) rotate(4deg); }
+}
+
+@keyframes bgMarginBobRight {
+  0%, 100% { transform: translateY(0) rotate(10deg); }
+  50% { transform: translateY(-12px) rotate(-5deg); }
+}
+
+@keyframes bgMarginWiggle {
+  0%, 100% { transform: translateY(0) rotate(-5deg) scale(1); }
+  50% { transform: translateY(-11px) rotate(6deg) scale(1.04); }
+}
+
+@keyframes bgPeppermintSpin {
+  0%, 100% { transform: translateY(0) rotate(-18deg) scale(0.96); }
+  50% { transform: translateY(-10px) rotate(18deg) scale(1.05); }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 5. PLAYFUL BOUNCING 2D WRAPPED GIFT STACKS & SNOW PUFFS AT BOTTOM HILLS   */
+/* ------------------------------------------------------------------------- */
+
+.bg-bottom-gifts-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  pointer-events: none;
+}
+
+.bg-gift-cluster {
+  position: absolute;
+  bottom: 4px;
+  pointer-events: none;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 8px 16px rgba(153, 27, 27, 0.2));
+  will-change: transform;
+}
+
+.bg-gift-cluster.gifts-left {
+  left: 162px;
+  width: 128px;
+  animation: bgGiftBounce 3.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.bg-gift-cluster.gifts-right {
+  right: 162px;
+  width: 132px;
+  animation: bgGiftBounceAlt 4.1s cubic-bezier(0.34, 1.56, 0.64, 1) -1.6s infinite;
+}
+
+.bg-snow-puff {
+  position: absolute;
+  bottom: -10px;
+  pointer-events: none;
+  opacity: 0.94;
+}
+
+.bg-snow-puff.puff-left {
+  left: 122px;
+  width: 185px;
+}
+
+.bg-snow-puff.puff-right {
+  right: 122px;
+  width: 190px;
+}
+
+@keyframes bgGiftBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+  35% { transform: translateY(-7px) scale(0.98, 1.04) rotate(-2deg); }
+  62% { transform: translateY(0) scale(1.03, 0.97) rotate(1deg); }
+  80% { transform: translateY(-3px) scale(1, 1.01) rotate(0deg); }
+}
+
+@keyframes bgGiftBounceAlt {
+  0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+  38% { transform: translateY(-8px) scale(0.98, 1.04) rotate(2.2deg); }
+  65% { transform: translateY(0) scale(1.03, 0.97) rotate(-1deg); }
+  82% { transform: translateY(-2.5px) scale(1, 1.01) rotate(0deg); }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 6. INTERACTIVE CELEBRATION PARTICLE BURST CANVAS                          */
+/* ------------------------------------------------------------------------- */
+
+.festive-burst-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 99990;
+}
+
+/* ------------------------------------------------------------------------- */
+/* RESPONSIVE BREAKPOINTS (TABLET & MOBILE)                                  */
+/* ------------------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .bg-float-item.margin-l-ornament,
+  .bg-float-item.margin-l-cane,
+  .bg-float-item.margin-l-ginger,
+  .bg-float-item.margin-l-peppermint {
+    left: 2px;
+    width: 44px;
+  }
+
+  .bg-float-item.margin-r-stocking,
+  .bg-float-item.margin-r-peppermint,
+  .bg-float-item.margin-r-ginger,
+  .bg-float-item.margin-r-cane {
+    right: 2px;
+    width: 44px;
+  }
+
+  .bg-gift-cluster.gifts-left { left: 112px; width: 104px; }
+  .bg-gift-cluster.gifts-right { right: 112px; width: 106px; }
+  .bg-snow-puff.puff-left { left: 84px; width: 148px; }
+  .bg-snow-puff.puff-right { right: 84px; width: 152px; }
+}
+
+@media (max-width: 720px) {
+  .bg-santa-track {
+    top: 2.5%;
+    height: 110px;
+  }
+
+  .bg-santa-sleigh {
+    width: 156px;
+    top: 14px;
+    animation-duration: 17s;
+  }
+
+  .bg-cloud.cloud-1 { width: 118px; top: 5%; }
+  .bg-cloud.cloud-2 { width: 96px; top: 14%; }
+  .bg-cloud.cloud-3 { display: none; }
+
+  .bg-star.star-1,
+  .bg-star.star-5,
+  .bg-star.star-6 { width: 16px; }
+  .bg-star.star-2,
+  .bg-star.star-3,
+  .bg-star.star-4 { width: 13px; }
+  .bg-star.star-7,
+  .bg-star.star-8 { width: 14px; }
+
+  .bg-float-item.margin-l-ornament { top: 12%; left: -4px; width: 36px; }
+  .bg-float-item.margin-l-cane { top: 34%; left: -6px; width: 34px; }
+  .bg-float-item.margin-l-ginger { top: 58%; left: -6px; width: 38px; }
+  .bg-float-item.margin-l-peppermint { display: none; }
+
+  .bg-float-item.margin-r-stocking { top: 12%; right: -4px; width: 38px; }
+  .bg-float-item.margin-r-peppermint { top: 36%; right: -4px; width: 34px; }
+  .bg-float-item.margin-r-ginger { top: 58%; right: -6px; width: 38px; }
+  .bg-float-item.margin-r-cane { display: none; }
+
+  .bg-gift-cluster.gifts-left {
+    left: 64px;
+    bottom: 2px;
+    width: 80px;
+  }
+
+  .bg-gift-cluster.gifts-right {
+    right: 64px;
+    bottom: 2px;
+    width: 82px;
+  }
+
+  .bg-snow-puff.puff-left { left: 42px; width: 116px; }
+  .bg-snow-puff.puff-right { right: 42px; width: 118px; }
+}
+
+/* ------------------------------------------------------------------------- */
+/* ACCESSIBILITY: REDUCED MOTION                                             */
+/* ------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-bokeh-orb,
+  .bg-cloud,
+  .bg-star,
+  .bg-santa-sleigh,
+  .bg-santa-sleigh .rudolph-nose-glow,
+  .bg-santa-sleigh .sleigh-sparkle,
+  .bg-float-item,
+  .bg-gift-cluster {
+    animation: none !important;
+  }
+
+  .bg-santa-sleigh {
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    opacity: 0.9;
+  }
+
+  .bg-cloud.cloud-1 { left: 12%; }
+  .bg-cloud.cloud-2 { left: 68%; }
+  .bg-cloud.cloud-3 { left: 38%; }
+}

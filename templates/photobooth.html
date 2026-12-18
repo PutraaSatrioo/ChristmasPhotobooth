@@ -11,7 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='14') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='16') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='bg-decor.css', v='1') }}">
 </head>
 <body>
   <!-- Persistent hidden video for Desktop Hand-Tracking across all stages -->
@@ -49,10 +50,348 @@
 
   <!-- Animated Corner Christmas Trees & Snow Drifts (High-Craft Generated Tree!) -->
   <div class="bg-christmas-trees" aria-hidden="true">
-    <img class="xmas-tree tree-left" src="{{ url_for('static', filename='christmas-tree.png', v='2') }}" alt="">
-    <img class="xmas-tree tree-right" src="{{ url_for('static', filename='christmas-tree.png', v='2') }}" alt="">
+    <img class="xmas-tree tree-left" src="{{ url_for('static', filename='christmas-tree.png', v='3') }}" alt="">
+    <img class="xmas-tree tree-right" src="{{ url_for('static', filename='christmas-tree.png', v='3') }}" alt="">
     <div class="snow-hill hill-1"></div>
     <div class="snow-hill hill-2"></div>
+  </div>
+
+  <!-- Animated 2D Flat Lineless Christmas Background Scene -->
+  <div id="bg-festive-scene" class="bg-festive-scene" aria-hidden="true">
+    <!-- Soft Bokeh Glow Orbs & Drifting Pastel Snow Clouds -->
+    <div class="bg-sky-layer">
+      <span class="bg-bokeh-orb orb-1"></span>
+      <span class="bg-bokeh-orb orb-2"></span>
+      <span class="bg-bokeh-orb orb-3"></span>
+      <span class="bg-bokeh-orb orb-4"></span>
+      <span class="bg-bokeh-orb orb-5"></span>
+
+      <svg class="bg-cloud cloud-1" viewBox="0 0 180 74">
+        <path d="M26,60 C12,60 4,51 4,40 C4,29 14,20 26,21 C32,10 45,4 59,6 C72,0 90,2 100,13 C112,7 129,11 136,23 C149,21 162,28 164,40 C166,51 157,60 144,60 Z" fill="#ffffff"/>
+        <path d="M24,60 C16,60 10,56 8,51 C38,54 128,54 158,50 C155,56 149,60 140,60 Z" fill="#ffe4e6" opacity="0.6"/>
+      </svg>
+
+      <svg class="bg-cloud cloud-2" viewBox="0 0 150 64">
+        <path d="M22,52 C11,52 4,45 4,35 C4,26 12,18 22,19 C28,9 41,4 54,7 C66,2 82,5 90,15 C102,11 117,15 123,25 C134,25 142,32 142,41 C142,48 135,52 126,52 Z" fill="#fff7f8"/>
+      </svg>
+
+      <svg class="bg-cloud cloud-3" viewBox="0 0 130 56">
+        <path d="M20,46 C10,46 4,40 4,32 C4,24 12,18 21,19 C27,10 38,6 50,9 C61,4 75,7 82,16 C93,14 105,19 110,27 C119,27 126,32 126,38 C126,43 120,46 112,46 Z" fill="#ffffff"/>
+      </svg>
+    </div>
+
+    <!-- Twinkling 2D Golden Stars & 4-Point Diamond Sparkles -->
+    <div class="bg-stars-layer">
+      <svg class="bg-star star-1" viewBox="0 0 40 40">
+        <polygon points="20,3 24.8,14.2 37,15.2 27.6,23.2 30.5,35.2 20,28.8 9.5,35.2 12.4,23.2 3,15.2 15.2,14.2" fill="#ffd166"/>
+        <path d="M20,12 L22.2,18 L28,20 L22.2,22 L20,28 L17.8,22 L12,20 L17.8,18 Z" fill="#ffffff" opacity="0.9"/>
+      </svg>
+      <svg class="bg-star star-2" viewBox="0 0 32 32">
+        <path d="M16,2 Q18,14 30,16 Q18,18 16,30 Q14,18 2,16 Q14,14 16,2 Z" fill="#fef08a"/>
+      </svg>
+      <svg class="bg-star star-3" viewBox="0 0 40 40">
+        <polygon points="20,4 24.4,14.5 36,15.4 27.2,23 30,34.4 20,28.2 10,34.4 12.8,23 4,15.4 15.6,14.5" fill="#fef08a"/>
+      </svg>
+      <svg class="bg-star star-4" viewBox="0 0 32 32">
+        <path d="M16,2 Q18,14 30,16 Q18,18 16,30 Q14,18 2,16 Q14,14 16,2 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="bg-star star-5" viewBox="0 0 40 40">
+        <polygon points="20,3 24.8,14.2 37,15.2 27.6,23.2 30.5,35.2 20,28.8 9.5,35.2 12.4,23.2 3,15.2 15.2,14.2" fill="#ffd166"/>
+        <path d="M20,12 L22.2,18 L28,20 L22.2,22 L20,28 L17.8,22 L12,20 L17.8,18 Z" fill="#ffffff" opacity="0.9"/>
+      </svg>
+      <svg class="bg-star star-6" viewBox="0 0 32 32">
+        <path d="M16,2 Q18,14 30,16 Q18,18 16,30 Q14,18 2,16 Q14,14 16,2 Z" fill="#fef08a"/>
+      </svg>
+      <svg class="bg-star star-7" viewBox="0 0 32 32">
+        <path d="M16,2 Q18,14 30,16 Q18,18 16,30 Q14,18 2,16 Q14,14 16,2 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="bg-star star-8" viewBox="0 0 32 32">
+        <path d="M16,2 Q18,14 30,16 Q18,18 16,30 Q14,18 2,16 Q14,14 16,2 Z" fill="#fef08a"/>
+      </svg>
+      <svg class="bg-star star-9" viewBox="0 0 40 40">
+        <polygon points="20,4 24.4,14.5 36,15.4 27.2,23 30,34.4 20,28.2 10,34.4 12.8,23 4,15.4 15.6,14.5" fill="#ffd166"/>
+      </svg>
+      <svg class="bg-star star-10" viewBox="0 0 40 40">
+        <polygon points="20,4 24.4,14.5 36,15.4 27.2,23 30,34.4 20,28.2 10,34.4 12.8,23 4,15.4 15.6,14.5" fill="#ffd166"/>
+      </svg>
+    </div>
+
+    <!-- Gliding 2D Cartoon Santa Sleigh & Rudolph Reindeer -->
+    <div class="bg-santa-track">
+      <svg class="bg-santa-sleigh" viewBox="0 0 280 96">
+        <!-- Trailing Stardust Sparkles -->
+        <path class="sleigh-sparkle sp-1" d="M12,56 Q14,61 19,63 Q14,65 12,70 Q10,65 5,63 Q10,61 12,56 Z" fill="#fef08a"/>
+        <circle class="sleigh-sparkle sp-2" cx="28" cy="52" r="3.4" fill="#ffffff" opacity="0.9"/>
+        <path class="sleigh-sparkle sp-3" d="M36,68 Q37.5,71.5 41,73 Q37.5,74.5 36,78 Q34.5,74.5 31,73 Q34.5,71.5 36,68 Z" fill="#ffd166"/>
+
+        <!-- Gift Sack & Pastel Presents in Sleigh -->
+        <ellipse cx="73" cy="46" rx="18" ry="15" fill="#d9825b"/>
+        <rect x="57" y="34" width="14" height="14" rx="3" transform="rotate(-12 64 41)" fill="#6eb361"/>
+        <rect x="62" y="34" width="3.5" height="14" transform="rotate(-12 64 41)" fill="#ffd166"/>
+        <rect x="69" y="29" width="13" height="13" rx="3" transform="rotate(10 75 35)" fill="#a7f3d0"/>
+        <rect x="74" y="29" width="3" height="13" transform="rotate(10 75 35)" fill="#ef4444"/>
+
+        <!-- Cute 2D Lineless Santa -->
+        <ellipse cx="101" cy="46" rx="14" ry="14" fill="#ef4444"/>
+        <circle cx="103" cy="30" r="10.5" fill="#fed7aa"/>
+        <!-- Rosy cheek & eye -->
+        <circle cx="108" cy="31" r="2.2" fill="#fca5a5"/>
+        <circle cx="106" cy="28" r="1.4" fill="#2c1417"/>
+        <!-- Fluffy white beard -->
+        <path d="M95,32 C95,43 112,43 114,33 C110,36 99,36 95,32 Z" fill="#ffffff"/>
+        <ellipse cx="106" cy="34" rx="4.5" ry="2.4" fill="#ffffff"/>
+        <!-- Santa Hat -->
+        <path d="M92,26 C94,14 108,11 114,22 L92,26 Z" fill="#dc2626"/>
+        <path d="M91,25 C90,18 82,19 81,25" fill="none" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="80" cy="26" r="3.8" fill="#ffffff"/>
+        <rect x="92" y="22" width="22" height="5" rx="2.5" transform="rotate(-8 103 24)" fill="#ffffff"/>
+        <!-- Waving arm -->
+        <path d="M107,42 L119,35" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="121" cy="34" r="3.6" fill="#6eb361"/>
+
+        <!-- Festive Sleigh Body & Gold Runners -->
+        <path d="M48,74 C52,78 62,80 124,80 C137,80 144,74 146,66" fill="none" stroke="#ffd166" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="70" y1="68" x2="70" y2="79" stroke="#ffbc42" stroke-width="3.5" stroke-linecap="round"/>
+        <line x1="112" y1="68" x2="112" y2="79" stroke="#ffbc42" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M52,44 C52,64 62,71 84,71 L122,71 C132,71 138,63 138,54 C138,49 134,47 129,49 C125,51 122,55 114,55 L92,55 C85,55 78,44 68,44 Z" fill="#dc2626"/>
+        <path d="M54,48 C68,48 77,58 92,58 L116,58 C124,58 128,53 133,51" fill="none" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="88" cy="63" r="3" fill="#fef08a"/>
+        <circle cx="104" cy="63" r="3" fill="#fef08a"/>
+
+        <!-- Soft Golden Reins connecting Sleigh to Rudolph -->
+        <path d="M121,36 Q165,58 214,44" fill="none" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M135,55 Q176,63 212,50" fill="none" stroke="#ffbc42" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+
+        <!-- Cute 2D Lineless Leaping Rudolph Reindeer -->
+        <g transform="translate(188, 22)">
+          <!-- Back legs -->
+          <path d="M14,40 L2,54" stroke="#b56e3f" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M22,42 L13,57" stroke="#c88250" stroke-width="6.5" stroke-linecap="round"/>
+          <!-- Front leaping legs -->
+          <path d="M44,38 L62,48" stroke="#b56e3f" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M48,35 L66,38" stroke="#c88250" stroke-width="6.5" stroke-linecap="round"/>
+          <!-- Cute Fluffy Tail -->
+          <ellipse cx="8" cy="30" rx="5.5" ry="4" transform="rotate(-24 8 30)" fill="#f3d5b5"/>
+          <!-- Body -->
+          <ellipse cx="30" cy="34" rx="22" ry="12" transform="rotate(-8 30 34)" fill="#c88250"/>
+          <ellipse cx="31" cy="38" rx="14" ry="6" transform="rotate(-8 31 38)" fill="#f3d5b5" opacity="0.85"/>
+          <!-- Neck & Head -->
+          <path d="M44,29 L52,14" stroke="#c88250" stroke-width="11" stroke-linecap="round"/>
+          <ellipse cx="58" cy="14" rx="12" ry="8.5" transform="rotate(-6 58 14)" fill="#c88250"/>
+          <!-- Cute Ear -->
+          <ellipse cx="48" cy="8" rx="5" ry="2.8" transform="rotate(-32 48 8)" fill="#b56e3f"/>
+          <!-- Rounded Antlers -->
+          <path d="M52,7 L50,-3 M50,2 L44,-1 M50,0 L56,-4" stroke="#8c5332" stroke-width="3" stroke-linecap="round" fill="none"/>
+          <path d="M57,6 L60,-3 M59,1 L65,-1" stroke="#8c5332" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+          <!-- Happy Eye -->
+          <circle cx="58" cy="12" r="1.8" fill="#2c1417"/>
+          <!-- Glowing Red Rudolph Nose -->
+          <circle class="rudolph-nose-glow" cx="70" cy="14" r="7.5" fill="#fca5a5" opacity="0.55"/>
+          <circle cx="70" cy="14" r="4.2" fill="#ef4444"/>
+          <circle cx="68.8" cy="12.8" r="1.3" fill="#ffffff" opacity="0.85"/>
+          <!-- Green Festive Collar & Gold Bell -->
+          <path d="M41,23 Q48,29 55,25" fill="none" stroke="#6eb361" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="50" cy="30" r="3.6" fill="#ffd166"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Floating / Bobbing 2D Flat Christmas Margin Decorations (Left & Right) -->
+    <div class="bg-margins-layer">
+      <!-- LEFT 1: Pastel Striped Bauble Ornament -->
+      <svg class="bg-float-item margin-l-ornament" viewBox="0 0 72 86">
+        <line x1="36" y1="0" x2="36" y2="16" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+        <rect x="28" y="14" width="16" height="9" rx="3.5" fill="#ffd166"/>
+        <circle cx="36" cy="50" r="28" fill="#475599"/>
+        <path d="M10,44 Q36,56 62,44" fill="none" stroke="#ffd166" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M12,58 Q36,68 60,58" fill="none" stroke="#a7f3d0" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="24" cy="36" r="5.5" fill="#ffffff" opacity="0.38"/>
+        <path d="M51,33 Q52.5,37 56.5,38.5 Q52.5,40 51,44 Q49.5,40 45.5,38.5 Q49.5,37 51,33 Z" fill="#ffffff"/>
+      </svg>
+
+      <!-- LEFT 2: Cute 2D Candy Cane with Holly -->
+      <svg class="bg-float-item margin-l-cane" viewBox="0 0 74 96">
+        <g transform="translate(14, 10) rotate(-10 24 40)">
+          <path d="M10,28 A16,16 0 1,1 42,28 L42,74" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+          <path d="M10,28 A16,16 0 1,1 42,28 L42,74" fill="none" stroke="#ef4444" stroke-width="14" stroke-dasharray="10 11" stroke-linecap="butt"/>
+          <!-- Holly bow accent -->
+          <ellipse cx="32" cy="40" rx="10" ry="5.5" transform="rotate(-24 32 40)" fill="#6eb361"/>
+          <ellipse cx="49" cy="44" rx="10" ry="5.5" transform="rotate(22 49 44)" fill="#82c475"/>
+          <circle cx="41" cy="42" r="4.5" fill="#ffd166"/>
+        </g>
+      </svg>
+
+      <!-- LEFT 3: Adorable Lineless 2D Gingerbread Cookie -->
+      <svg class="bg-float-item margin-l-ginger" viewBox="0 0 84 96">
+        <!-- Arms -->
+        <rect x="8" y="42" width="68" height="14" rx="7" fill="#d4915a"/>
+        <!-- Legs -->
+        <rect x="22" y="60" width="16" height="30" rx="8" transform="rotate(10 30 75)" fill="#d4915a"/>
+        <rect x="46" y="60" width="16" height="30" rx="8" transform="rotate(-10 54 75)" fill="#d4915a"/>
+        <!-- Torso -->
+        <rect x="24" y="38" width="36" height="34" rx="14" fill="#d4915a"/>
+        <!-- Head -->
+        <circle cx="42" cy="24" r="18" fill="#d4915a"/>
+        <!-- White Icing Cuffs -->
+        <path d="M14,44 Q17,49 14,54" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M70,44 Q67,49 70,54" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M23,80 Q29,77 35,81" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M49,81 Q55,77 61,80" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- Face -->
+        <circle cx="35.5" cy="21" r="2.6" fill="#2c1417"/>
+        <circle cx="48.5" cy="21" r="2.6" fill="#2c1417"/>
+        <circle cx="31" cy="25.5" r="3.4" fill="#fca5a5" opacity="0.72"/>
+        <circle cx="53" cy="25.5" r="3.4" fill="#fca5a5" opacity="0.72"/>
+        <path d="M36.5,27.5 Q42,33 47.5,27.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+        <!-- Red Bowtie & Gumdrop Buttons -->
+        <ellipse cx="36" cy="42" rx="6" ry="4" transform="rotate(-12 36 42)" fill="#ef4444"/>
+        <ellipse cx="48" cy="42" rx="6" ry="4" transform="rotate(12 48 42)" fill="#ef4444"/>
+        <circle cx="42" cy="42" r="3" fill="#ffd166"/>
+        <circle cx="42" cy="54" r="3.8" fill="#6eb361"/>
+        <circle cx="42" cy="64" r="3.8" fill="#a7f3d0"/>
+      </svg>
+
+      <!-- LEFT 4: 2D Peppermint Swirl Candy -->
+      <svg class="bg-float-item margin-l-peppermint" viewBox="0 0 76 76">
+        <polygon points="8,16 26,24 18,36" fill="#ffffff" opacity="0.7"/>
+        <polygon points="68,60 50,52 58,40" fill="#ffffff" opacity="0.7"/>
+        <circle cx="38" cy="38" r="22" fill="#ffffff"/>
+        <path d="M38,38 Q40,22 52,24 A22,22 0 0,1 58,38 Q48,40 38,38 Z" fill="#ef4444"/>
+        <path d="M38,38 Q52,44 48,56 A22,22 0 0,1 34,60 Q34,48 38,38 Z" fill="#ef4444"/>
+        <path d="M38,38 Q26,50 18,44 A22,22 0 0,1 18,28 Q28,34 38,38 Z" fill="#ef4444"/>
+        <path d="M38,38 Q28,22 36,16 A22,22 0 0,1 48,18 Q42,28 38,38 Z" fill="#f87171"/>
+        <circle cx="38" cy="38" r="4.5" fill="#ffffff"/>
+      </svg>
+
+      <!-- RIGHT 1: Cozy 2D Christmas Stocking -->
+      <svg class="bg-float-item margin-r-stocking" viewBox="0 0 84 96">
+        <!-- Mini candy cane peeking out -->
+        <path d="M52,18 A8,8 0 1,1 66,18 L66,34" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+        <path d="M52,18 A8,8 0 1,1 66,18 L66,34" fill="none" stroke="#ef4444" stroke-width="7" stroke-dasharray="5 6"/>
+        <!-- Stocking Boot -->
+        <path d="M26,24 L60,24 L58,64 C58,78 46,88 28,88 C15,88 8,80 10,70 C12,61 20,58 28,58 L28,24 Z" fill="#ef4444"/>
+        <!-- Sage Green Toe & Heel Patches -->
+        <path d="M22,59 C14,61 10,66 10,72 C10,80 15,86 24,87 C22,78 24,67 22,59 Z" fill="#6eb361"/>
+        <path d="M58,56 C50,58 47,65 50,74 C55,70 58,64 58,56 Z" fill="#82c475"/>
+        <!-- Fluffy White Cuff -->
+        <rect x="20" y="14" width="46" height="16" rx="8" fill="#ffffff"/>
+        <!-- Golden Star Embroidery -->
+        <polygon points="41,40 43.3,45.5 49,46 44.6,49.8 46,55.5 41,52.4 36,55.5 37.4,49.8 33,46 38.7,45.5" fill="#ffd166"/>
+      </svg>
+
+      <!-- RIGHT 2: Pastel Mint & Red Peppermint Swirl -->
+      <svg class="bg-float-item margin-r-peppermint" viewBox="0 0 76 76">
+        <polygon points="68,16 50,24 58,36" fill="#ffffff" opacity="0.72"/>
+        <polygon points="8,60 26,52 18,40" fill="#ffffff" opacity="0.72"/>
+        <circle cx="38" cy="38" r="22" fill="#ffffff"/>
+        <path d="M38,38 Q40,22 52,24 A22,22 0 0,1 58,38 Q48,40 38,38 Z" fill="#6eb361"/>
+        <path d="M38,38 Q52,44 48,56 A22,22 0 0,1 34,60 Q34,48 38,38 Z" fill="#a7f3d0"/>
+        <path d="M38,38 Q26,50 18,44 A22,22 0 0,1 18,28 Q28,34 38,38 Z" fill="#6eb361"/>
+        <path d="M38,38 Q28,22 36,16 A22,22 0 0,1 48,18 Q42,28 38,38 Z" fill="#a7f3d0"/>
+        <circle cx="38" cy="38" r="4.5" fill="#ffd166"/>
+      </svg>
+
+      <!-- RIGHT 3: Smiling Gingerbread Cookie with Mint Bowtie -->
+      <svg class="bg-float-item margin-r-ginger" viewBox="0 0 84 96">
+        <rect x="8" y="42" width="68" height="14" rx="7" fill="#d4915a"/>
+        <rect x="22" y="60" width="16" height="30" rx="8" transform="rotate(10 30 75)" fill="#d4915a"/>
+        <rect x="46" y="60" width="16" height="30" rx="8" transform="rotate(-10 54 75)" fill="#d4915a"/>
+        <rect x="24" y="38" width="36" height="34" rx="14" fill="#d4915a"/>
+        <circle cx="42" cy="24" r="18" fill="#d4915a"/>
+        <path d="M14,44 Q17,49 14,54" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M70,44 Q67,49 70,54" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="35.5" cy="21" r="2.6" fill="#2c1417"/>
+        <circle cx="48.5" cy="21" r="2.6" fill="#2c1417"/>
+        <circle cx="31" cy="25.5" r="3.4" fill="#fca5a5" opacity="0.72"/>
+        <circle cx="53" cy="25.5" r="3.4" fill="#fca5a5" opacity="0.72"/>
+        <path d="M36.5,27.5 Q42,33 47.5,27.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="36" cy="42" rx="6" ry="4" transform="rotate(-12 36 42)" fill="#a7f3d0"/>
+        <ellipse cx="48" cy="42" rx="6" ry="4" transform="rotate(12 48 42)" fill="#a7f3d0"/>
+        <circle cx="42" cy="42" r="3" fill="#6eb361"/>
+        <circle cx="42" cy="54" r="3.8" fill="#ef4444"/>
+        <circle cx="42" cy="64" r="3.8" fill="#ffd166"/>
+      </svg>
+
+      <!-- RIGHT 4: Mirrored Candy Cane with Gold Bow -->
+      <svg class="bg-float-item margin-r-cane" viewBox="0 0 74 96">
+        <g transform="translate(60, 10) scale(-1, 1) rotate(-8 24 40)">
+          <path d="M10,28 A16,16 0 1,1 42,28 L42,74" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+          <path d="M10,28 A16,16 0 1,1 42,28 L42,74" fill="none" stroke="#ef4444" stroke-width="14" stroke-dasharray="10 11" stroke-linecap="butt"/>
+          <ellipse cx="33" cy="40" rx="9" ry="5.5" transform="rotate(-18 33 40)" fill="#ffd166"/>
+          <ellipse cx="49" cy="42" rx="9" ry="5.5" transform="rotate(18 49 42)" fill="#ffbc42"/>
+          <circle cx="41" cy="41" r="4" fill="#ef4444"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Playful Gently Bouncing 2D Wrapped Gift Stacks & Snow Puffs beside Bottom Trees -->
+    <div class="bg-bottom-gifts-layer">
+      <!-- Left Snow Puff Mound -->
+      <svg class="bg-snow-puff puff-left" viewBox="0 0 200 62">
+        <circle cx="40" cy="46" r="28" fill="#ffffff"/>
+        <circle cx="88" cy="38" r="34" fill="#fff7f8"/>
+        <circle cx="142" cy="46" r="28" fill="#ffffff"/>
+        <rect x="12" y="42" width="160" height="24" fill="#ffffff"/>
+      </svg>
+
+      <!-- Left Bouncing Wrapped Gift Stack -->
+      <svg class="bg-gift-cluster gifts-left" viewBox="0 0 148 120">
+        <!-- Back Tall Mint Gift -->
+        <rect x="66" y="34" width="58" height="72" rx="10" fill="#a7f3d0"/>
+        <rect x="61" y="27" width="68" height="16" rx="7" fill="#bbf7d0"/>
+        <rect x="90" y="27" width="10" height="79" fill="#ef4444"/>
+        <rect x="66" y="62" width="58" height="9" fill="#ef4444"/>
+        <ellipse cx="86" cy="20" rx="11" ry="6.5" transform="rotate(-18 86 20)" fill="#ef4444"/>
+        <ellipse cx="104" cy="20" rx="11" ry="6.5" transform="rotate(18 104 20)" fill="#f87171"/>
+        <!-- Front Coral-Red Gift -->
+        <rect x="18" y="54" width="62" height="54" rx="10" fill="#ef4444"/>
+        <rect x="13" y="46" width="72" height="15" rx="7" fill="#f87171"/>
+        <rect x="44" y="46" width="10" height="62" fill="#ffd166"/>
+        <rect x="18" y="75" width="62" height="9" fill="#ffd166"/>
+        <ellipse cx="40" cy="39" rx="11" ry="6.5" transform="rotate(-16 40 39)" fill="#ffd166"/>
+        <ellipse cx="58" cy="39" rx="11" ry="6.5" transform="rotate(16 58 39)" fill="#fef08a"/>
+        <!-- Mini Indigo Gift on Top -->
+        <rect x="28" y="18" width="32" height="28" rx="6" fill="#475599"/>
+        <rect x="41" y="18" width="6" height="28" fill="#ffd166"/>
+        <rect x="28" y="29" width="32" height="5.5" fill="#ffd166"/>
+        <circle cx="44" cy="14" r="4.5" fill="#fef08a"/>
+        <!-- Front Snow Puffs -->
+        <ellipse cx="42" cy="109" rx="34" ry="11" fill="#ffffff"/>
+        <ellipse cx="100" cy="110" rx="38" ry="10" fill="#ffffff"/>
+      </svg>
+
+      <!-- Right Snow Puff Mound -->
+      <svg class="bg-snow-puff puff-right" viewBox="0 0 200 62">
+        <circle cx="56" cy="46" r="28" fill="#ffffff"/>
+        <circle cx="110" cy="38" r="34" fill="#fff7f8"/>
+        <circle cx="160" cy="46" r="28" fill="#ffffff"/>
+        <rect x="26" y="42" width="160" height="24" fill="#ffffff"/>
+      </svg>
+
+      <!-- Right Bouncing Wrapped Gift Stack -->
+      <svg class="bg-gift-cluster gifts-right" viewBox="0 0 148 120">
+        <!-- Back Soft Green Gift -->
+        <rect x="24" y="34" width="60" height="72" rx="10" fill="#6eb361"/>
+        <rect x="19" y="27" width="70" height="16" rx="7" fill="#82c475"/>
+        <rect x="49" y="27" width="10" height="79" fill="#ffd166"/>
+        <rect x="24" y="63" width="60" height="9" fill="#ffd166"/>
+        <ellipse cx="45" cy="20" rx="11" ry="6.5" transform="rotate(-18 45 20)" fill="#ffd166"/>
+        <ellipse cx="63" cy="20" rx="11" ry="6.5" transform="rotate(18 63 20)" fill="#fef08a"/>
+        <!-- Front Cream-Gold Gift -->
+        <rect x="68" y="54" width="60" height="54" rx="10" fill="#ffd166"/>
+        <rect x="63" y="46" width="70" height="15" rx="7" fill="#ffe898"/>
+        <rect x="93" y="46" width="10" height="62" fill="#ef4444"/>
+        <rect x="68" y="75" width="60" height="9" fill="#ef4444"/>
+        <ellipse cx="89" cy="39" rx="11" ry="6.5" transform="rotate(-16 89 39)" fill="#ef4444"/>
+        <ellipse cx="107" cy="39" rx="11" ry="6.5" transform="rotate(16 107 39)" fill="#f87171"/>
+        <!-- Cute Resting Red Bauble Beside Gifts -->
+        <circle cx="24" cy="96" r="12" fill="#ef4444"/>
+        <circle cx="20" cy="92" r="3" fill="#ffffff" opacity="0.45"/>
+        <!-- Front Snow Puffs -->
+        <ellipse cx="46" cy="110" rx="38" ry="10" fill="#ffffff"/>
+        <ellipse cx="106" cy="109" rx="34" ry="11" fill="#ffffff"/>
+      </svg>
+    </div>
   </div>
 
   <!-- ======================================================================= -->
@@ -63,7 +402,7 @@
       <div class="candy-stripe-top" aria-hidden="true"></div>
       <div class="mobile-login-body">
         <div class="mobile-login-tree" aria-hidden="true">
-          <img src="{{ url_for('static', filename='christmas-tree.png', v='2') }}" alt="" class="mobile-login-tree-img">
+          <img src="{{ url_for('static', filename='christmas-tree.png', v='3') }}" alt="" class="mobile-login-tree-img">
         </div>
 
         <span class="studio-eyebrow">CHRISTMAS PHOTOBOOTH 2026</span>
@@ -123,7 +462,7 @@
 
         <!-- Camera Placeholder if permission pending / no webcam -->
         <div class="camera-placeholder" id="camera-placeholder">
-          <img src="{{ url_for('static', filename='christmas-tree.png', v='2') }}" alt="" class="placeholder-tree-img" aria-hidden="true">
+          <img src="{{ url_for('static', filename='christmas-tree.png', v='3') }}" alt="" class="placeholder-tree-img" aria-hidden="true">
           <strong id="camera-status-title">Menyiapkan Kamera Natal...</strong>
           <span id="camera-status-message">Izinkan akses kamera di browser untuk langsung mulai berpose.</span>
           <button id="camera-retry" class="camera-retry-btn" type="button" hidden>Coba Aktifkan Kamera</button>
@@ -134,6 +473,146 @@
         <span class="frame-corner corner-tr"></span>
         <span class="frame-corner corner-bl"></span>
         <span class="frame-corner corner-br"></span>
+
+        <!-- Animated 2D Flat Christmas Camera Decorations (Lineless Pastel Style!) -->
+        <div class="cam-christmas-decor" aria-hidden="true">
+          <!-- Top Glowing Mini Fairy Lights String inside Camera Top Edge -->
+          <svg class="cam-garland-svg" viewBox="0 0 900 96" preserveAspectRatio="none">
+            <path d="M-10,10 Q150,52 300,22 T600,22 T910,10" fill="none" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+            <path d="M-10,14 Q150,56 300,26 T600,26 T910,14" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+            <circle class="cam-bulb cb-1" cx="75" cy="30" r="8" fill="#ef4444"/>
+            <circle class="cam-bulb cb-2" cx="160" cy="37" r="8" fill="#fde047"/>
+            <circle class="cam-bulb cb-3" cx="245" cy="30" r="8" fill="#ffffff"/>
+            <circle class="cam-bulb cb-4" cx="355" cy="24" r="8" fill="#22c55e"/>
+            <circle class="cam-bulb cb-5" cx="450" cy="22" r="8" fill="#fde047"/>
+            <circle class="cam-bulb cb-6" cx="545" cy="24" r="8" fill="#ef4444"/>
+            <circle class="cam-bulb cb-7" cx="655" cy="30" r="8" fill="#ffffff"/>
+            <circle class="cam-bulb cb-8" cx="740" cy="37" r="8" fill="#22c55e"/>
+            <circle class="cam-bulb cb-9" cx="825" cy="30" r="8" fill="#fde047"/>
+          </svg>
+
+          <!-- Top-Center Lineless 2D Holly & Red Ribbon Bow Crest -->
+          <div class="cam-decor-item cam-top-bow">
+            <svg viewBox="0 0 180 76" width="148" height="62">
+              <!-- Soft green holly leaves -->
+              <path d="M90,34 C66,18 42,14 22,26 C32,34 30,44 20,52 C42,58 68,52 90,38 Z" fill="#5da854"/>
+              <path d="M90,34 C114,18 138,14 158,26 C148,34 150,44 160,52 C138,58 112,52 90,38 Z" fill="#6eb361"/>
+              <path d="M90,34 C78,24 62,22 44,28 C58,34 72,38 90,36 Z" fill="#82c475" opacity="0.7"/>
+              <path d="M90,34 C102,24 118,22 136,28 C122,34 108,38 90,36 Z" fill="#82c475" opacity="0.7"/>
+              <!-- Red ribbon tails -->
+              <path d="M84,38 L66,68 L78,63 L86,70 L90,42 Z" fill="#dc2626"/>
+              <path d="M96,38 L114,68 L102,63 L94,70 L90,42 Z" fill="#ef4444"/>
+              <!-- Red bow loops -->
+              <ellipse cx="72" cy="32" rx="20" ry="13" transform="rotate(-14 72 32)" fill="#ef4444"/>
+              <ellipse cx="108" cy="32" rx="20" ry="13" transform="rotate(14 108 32)" fill="#f87171"/>
+              <ellipse cx="73" cy="30" rx="11" ry="6" transform="rotate(-14 73 30)" fill="#fca5a5" opacity="0.5"/>
+              <ellipse cx="107" cy="30" rx="11" ry="6" transform="rotate(14 107 30)" fill="#fecaca" opacity="0.5"/>
+              <!-- Center knot & golden holly berries -->
+              <circle cx="90" cy="33" r="9" fill="#dc2626"/>
+              <circle cx="52" cy="40" r="5.5" fill="#facc15"/>
+              <circle cx="128" cy="40" r="5.5" fill="#facc15"/>
+              <circle cx="44" cy="46" r="4" fill="#ef4444"/>
+              <circle cx="136" cy="46" r="4" fill="#ef4444"/>
+            </svg>
+          </div>
+
+          <!-- Top-Left Swaying 2D Candy Cane & Red Bauble -->
+          <div class="cam-decor-item cam-hanging-left">
+            <svg viewBox="0 0 92 140" width="76" height="116">
+              <!-- Gold string & red bauble -->
+              <line x1="26" y1="0" x2="26" y2="52" stroke="#fde047" stroke-width="3"/>
+              <rect x="19" y="48" width="14" height="8" rx="3" fill="#facc15"/>
+              <circle cx="26" cy="76" r="21" fill="#ef4444"/>
+              <path d="M7,74 Q26,84 45,74" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="19" cy="67" r="5" fill="#ffffff" opacity="0.45"/>
+              <!-- Cute swaying candy cane beside it -->
+              <g transform="translate(56, 22) rotate(12)">
+                <path d="M0,22 A14,14 0 1,1 28,22 L28,74 A7,7 0 0,1 14,74 L14,22" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+                <path d="M0,22 A14,14 0 1,1 28,22 L28,74" fill="none" stroke="#ef4444" stroke-width="12" stroke-dasharray="9 11" stroke-linecap="butt"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Top-Right Swaying 2D Golden Bell & Mint/Gold Bauble -->
+          <div class="cam-decor-item cam-hanging-right">
+            <svg viewBox="0 0 96 142" width="78" height="116">
+              <!-- Golden hanging bell -->
+              <line x1="34" y1="0" x2="34" y2="34" stroke="#fde047" stroke-width="3"/>
+              <path d="M34,32 C20,32 14,48 12,66 L8,74 L60,74 L56,66 C54,48 48,32 34,32 Z" fill="#facc15"/>
+              <path d="M24,42 C21,50 19,58 18,66" fill="none" stroke="#fef9c3" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="34" cy="77" r="6" fill="#d97706"/>
+              <!-- Hanging green ornament -->
+              <line x1="70" y1="0" x2="70" y2="62" stroke="#fde047" stroke-width="3"/>
+              <rect x="63" y="58" width="14" height="8" rx="3" fill="#facc15"/>
+              <circle cx="70" cy="86" r="20" fill="#6eb361"/>
+              <path d="M52,85 Q70,94 88,85" fill="none" stroke="#fef08a" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="63" cy="77" r="4.5" fill="#ffffff" opacity="0.45"/>
+            </svg>
+          </div>
+
+          <!-- Bottom-Left Peeking 2D Flat Cartoon Snowman -->
+          <div class="cam-decor-item cam-corner-snowman">
+            <svg viewBox="0 0 120 142" width="102" height="120">
+              <!-- Soft snow puff -->
+              <ellipse cx="58" cy="134" rx="52" ry="14" fill="#ffffff" opacity="0.92"/>
+              <!-- Body -->
+              <circle cx="58" cy="104" r="34" fill="#f8fafc"/>
+              <circle cx="58" cy="104" r="34" fill="#e2e8f0" opacity="0.28"/>
+              <!-- Twig arms -->
+              <path d="M28,96 L6,82 M14,87 L10,74" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M88,96 L112,80 M103,86 L109,73" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- Head -->
+              <circle cx="58" cy="56" r="24" fill="#ffffff"/>
+              <!-- Cozy Red Scarf -->
+              <rect x="35" y="72" width="46" height="12" rx="6" fill="#ef4444"/>
+              <rect x="62" y="78" width="13" height="28" rx="6" fill="#dc2626"/>
+              <line x1="62" y1="98" x2="75" y2="98" stroke="#fde047" stroke-width="3"/>
+              <!-- Cute Face -->
+              <circle cx="50" cy="52" r="3.2" fill="#1e293b"/>
+              <circle cx="66" cy="52" r="3.2" fill="#1e293b"/>
+              <circle cx="44" cy="58" r="4" fill="#fca5a5" opacity="0.65"/>
+              <circle cx="72" cy="58" r="4" fill="#fca5a5" opacity="0.65"/>
+              <polygon points="58,55 74,59 58,63" fill="#f97316"/>
+              <path d="M51,64 Q58,70 65,64" fill="none" stroke="#334155" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Coal buttons -->
+              <circle cx="54" cy="96" r="3" fill="#334155"/>
+              <circle cx="54" cy="110" r="3" fill="#334155"/>
+              <!-- Top Hat with Red Band -->
+              <rect x="30" y="31" width="56" height="8" rx="4" fill="#1e293b"/>
+              <rect x="40" y="8" width="36" height="26" rx="5" fill="#1e293b"/>
+              <rect x="40" y="25" width="36" height="6" fill="#ef4444"/>
+            </svg>
+          </div>
+
+          <!-- Bottom-Right Stacked 2D Flat Christmas Gifts -->
+          <div class="cam-decor-item cam-corner-gifts">
+            <svg viewBox="0 0 132 118" width="112" height="100">
+              <ellipse cx="66" cy="110" rx="58" ry="12" fill="#ffffff" opacity="0.9"/>
+              <!-- Taller Green Gift (Back-Right) -->
+              <rect x="58" y="34" width="56" height="72" rx="9" fill="#6eb361"/>
+              <rect x="54" y="28" width="64" height="15" rx="6" fill="#82c475"/>
+              <rect x="81" y="28" width="10" height="78" fill="#facc15"/>
+              <rect x="58" y="64" width="56" height="10" fill="#facc15"/>
+              <ellipse cx="77" cy="21" rx="12" ry="7" transform="rotate(-18 77 21)" fill="#fde047"/>
+              <ellipse cx="95" cy="21" rx="12" ry="7" transform="rotate(18 95 21)" fill="#facc15"/>
+              <!-- Front-Left Red Gift -->
+              <rect x="16" y="56" width="56" height="52" rx="9" fill="#ef4444"/>
+              <rect x="12" y="48" width="64" height="14" rx="6" fill="#f87171"/>
+              <rect x="39" y="48" width="10" height="60" fill="#ffffff"/>
+              <rect x="16" y="76" width="56" height="9" fill="#ffffff"/>
+              <ellipse cx="36" cy="42" rx="11" ry="6.5" transform="rotate(-18 36 42)" fill="#ffffff"/>
+              <ellipse cx="52" cy="42" rx="11" ry="6.5" transform="rotate(18 52 42)" fill="#fee2e2"/>
+            </svg>
+          </div>
+
+          <!-- Floating Twinkling 2D Sparkles & Snowflakes around Camera Edges -->
+          <span class="cam-sparkle cs-1">&#10022;</span>
+          <span class="cam-sparkle cs-2">&#10022;</span>
+          <span class="cam-sparkle cs-3">&#10022;</span>
+          <span class="cam-sparkle cs-4">&#10022;</span>
+          <span class="cam-sparkle cs-5">&#10022;</span>
+          <span class="cam-sparkle cs-6">&#10022;</span>
+        </div>
 
         <!-- FULLSCREEN CAPTURE OVERLAY HUD (Only visible while shooting!) -->
         <div class="fullscreen-hud" id="fullscreen-hud" hidden>
@@ -426,5 +905,6 @@
     window.CHRISTMAS_AI_STATUS = {{ ai_status | tojson }};
   </script>
   <script src="{{ url_for('static', filename='photobooth.js', v='13') }}"></script>
+  <script src="{{ url_for('static', filename='bg-decor.js', v='1') }}"></script>
 </body>
 </html>
