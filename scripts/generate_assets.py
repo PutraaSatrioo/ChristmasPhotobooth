@@ -255,6 +255,25 @@ def _draw_snowman(draw, cx, bottom_y, h):
     draw.rectangle([cx - r3 * 0.85, hy - 22, cx + r3 * 0.85, hy - 8], fill=(210, 28, 34, 255))
 
 
+TREE_ASSET_PATH = os.path.join(ROOT, 'static', 'christmas-tree.png')
+_TREE_IMG_CACHE = None
+
+
+def _paste_illustrated_tree(img, cx, bottom_y, height):
+    """Composite the high-craft illustrated Christmas tree onto a frame canvas."""
+    global _TREE_IMG_CACHE
+    if _TREE_IMG_CACHE is None and os.path.isfile(TREE_ASSET_PATH):
+        _TREE_IMG_CACHE = Image.open(TREE_ASSET_PATH).convert('RGBA')
+    if _TREE_IMG_CACHE is None:
+        return False
+    tw = int(_TREE_IMG_CACHE.width * (height / _TREE_IMG_CACHE.height))
+    resized = _TREE_IMG_CACHE.resize((max(1, tw), max(1, int(height))), LANCZOS)
+    x = int(cx - resized.width / 2)
+    y = int(bottom_y - resized.height)
+    img.alpha_composite(resized, (x, y))
+    return True
+
+
 def _draw_rich_christmas_tree(draw, cx, bottom_y, height):
     """Layered pine Christmas tree with glowing star, garlands & ornaments."""
     trunk_w = height * 0.13
@@ -453,8 +472,10 @@ def build_frame_03_snowman_scrapbook():
     draw.pieslice([-300, H - 520, W + 500, H + 480], 180, 360, fill=(255, 255, 255, 255))
     draw.rectangle([0, H - 170, W, H], fill=(255, 255, 255, 255))
 
-    # Pine tree peeking on bottom-left
-    _draw_rich_christmas_tree(draw, 165, H - 150, 720)
+    # High-craft illustrated pine tree peeking on bottom-left
+    if not _paste_illustrated_tree(img, 200, H - 115, 760):
+        _draw_rich_christmas_tree(draw, 165, H - 150, 720)
+    draw = ImageDraw.Draw(img)
 
     # Crisp white mounted 3-photo strip card in center-left (with soft shadow)
     strip_l, strip_t, strip_r, strip_b = 430, 260, 1590, H - 230
@@ -572,7 +593,9 @@ def build_frame_04_lights_reindeer():
     draw.pieslice([-220, H - 300, W + 220, H + 420], 180, 360, fill=(224, 232, 252, 255))
     draw.rectangle([0, H - 120, W, H], fill=(224, 232, 252, 255))
 
-    _draw_rich_christmas_tree(draw, W // 2 - 40, H - 175, 760)
+    if not _paste_illustrated_tree(img, W // 2 - 45, H - 140, 820):
+        _draw_rich_christmas_tree(draw, W // 2 - 40, H - 175, 760)
+    draw = ImageDraw.Draw(img)
     _draw_filled_reindeer(draw, W // 2 + 275, H - 160, 440)
 
     # Festive Christmas Party Typography (Ref 3)
@@ -741,7 +764,9 @@ def build_gif_landscape_frame():
     _doodle_holly(draw, W - 108, 104, s=1.45, col=(255, 255, 255, 245), w=4)
 
     # Decorated Christmas tree on bottom-left & cute snowman on bottom-right!
-    _draw_rich_christmas_tree(draw, 118, H - 48, 340)
+    if not _paste_illustrated_tree(img, 128, H - 36, 390):
+        _draw_rich_christmas_tree(draw, 118, H - 48, 340)
+    draw = ImageDraw.Draw(img)
     _draw_snowman(draw, W - 118, H - 44, 300)
 
     # Crisp red holiday typography on the bottom white snow drift

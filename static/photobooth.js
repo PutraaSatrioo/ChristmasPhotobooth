@@ -233,74 +233,41 @@
     }
   }
 
-  let supabaseClient = null;
-  function getSupabaseClient() {
-    if (supabaseClient) return supabaseClient;
-    const cfg = window.CHRISTMAS_SUPABASE || {};
-    if (window.supabase && cfg.url && cfg.anonKey) {
-      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
-    }
-    return supabaseClient;
-  }
-
-  function applyGoogleUser(user) {
-    if (!user) return;
-    const email = (user.email || '').trim();
-    const meta = user.user_metadata || {};
-    loggedInEmail = email;
-    loggedInName = (meta.full_name || meta.name || (email ? email.split('@')[0] : '') || '').trim().slice(0, 32);
-    mobileLoginPassed = true;
-    if (mobileLoginStage && !mobileLoginStage.hidden) {
-      showStage('mirror');
-    }
-  }
-
-  async function initMobileGoogleLogin() {
-    const googleBtn = document.getElementById('btn-mobile-google-login');
+  function initMobileGoogleLogin() {
+    const emailForm = document.getElementById('mobile-email-form');
+    const emailInput = document.getElementById('mobile-email-input');
+    const emailErr = document.getElementById('mobile-email-error');
     const skipBtn = document.getElementById('btn-mobile-skip-login');
 
     if (skipBtn) {
       skipBtn.addEventListener('click', () => {
+        loggedInEmail = '';
+        loggedInName = '';
         mobileLoginPassed = true;
         showStage('mirror');
       });
     }
 
-    if (googleBtn) {
-      googleBtn.addEventListener('click', async () => {
-        const sb = getSupabaseClient();
-        if (!sb) {
-          mobileLoginPassed = true;
-          showStage('mirror');
+    if (emailForm) {
+      emailForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = (emailInput?.value || '').trim();
+        if (!val || !val.includes('@') || !val.includes('.')) {
+          if (emailErr) emailErr.hidden = false;
+          emailInput?.focus();
           return;
         }
-        googleBtn.disabled = true;
-        try {
-          const { error } = await sb.auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: window.location.origin + window.location.pathname },
-          });
-          if (error) throw error;
-        } catch (_) {
-          googleBtn.disabled = false;
-        }
+        if (emailErr) emailErr.hidden = true;
+        loggedInEmail = val;
+        loggedInName = val.split('@')[0].slice(0, 32);
+        mobileLoginPassed = true;
+        showStage('mirror');
       });
     }
 
-    const sb = getSupabaseClient();
-    if (sb) {
-      try {
-        const { data } = await sb.auth.getSession();
-        if (data && data.session && data.session.user) {
-          applyGoogleUser(data.session.user);
-        }
-        sb.auth.onAuthStateChange((_event, session) => {
-          if (session && session.user) {
-            applyGoogleUser(session.user);
-          }
-        });
-      } catch (_) {}
-    }
+    emailInput?.addEventListener('input', () => {
+      if (emailErr) emailErr.hidden = true;
+    });
 
     if (isMobile && !mobileLoginPassed) {
       showStage('mobile-login');
