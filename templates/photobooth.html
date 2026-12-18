@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='4') }}">
 </head>
 <body>
   <!-- Layered Falling Snow Canvas -->
@@ -96,42 +96,9 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- STAGE 1: INSTANT LIVE CHRISTMAS MIRROR (LANGSUNG MUNCUL KAMERA DI AWAL) -->
+  <!-- STAGE 1: PURE INSTANT LIVE CHRISTMAS MIRROR (TANPA BAR ATAS / BAWAH)    -->
   <!-- ======================================================================= -->
   <section class="stage-view mirror-stage" id="mirror-stage">
-    <!-- Top Floating Festive HUD -->
-    <header class="mirror-topbar">
-      <div class="brand-cluster">
-        <span class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><polygon points="12,2 5,12 9,12 4,20 20,20 15,12 19,12" fill="#166534" stroke="#ffffff" stroke-width="1.5"/><rect x="10.5" y="20" width="3" height="3" fill="#fde047"/></svg>
-        </span>
-        <div class="brand-titles">
-          <strong>CHRISTMAS BOOTH</strong>
-          <span>MERRY CHRISTMAS 2026</span>
-        </div>
-      </div>
-
-      <div class="mirror-center-pills">
-        <div class="engine-segmented" id="mirror-engine-toggle" role="group" aria-label="Pilih mode render">
-          <button type="button" class="seg-btn active" data-engine="filter">FILTER CEPAT</button>
-          <button type="button" class="seg-btn" data-engine="ai">PIXORA AI NATAL</button>
-        </div>
-        <span class="status-pill" id="drive-status-pill" title="{{ drive_status.label }}">
-          <i class="dot {{ 'is-on' if drive_status.configured else '' }}"></i>
-          <span>{{ 'DRIVE AKTIF' if drive_status.configured else 'QR LOKAL' }}</span>
-        </span>
-      </div>
-
-      <div class="mirror-actions-right">
-        <button class="hud-btn" id="btn-toggle-snow" type="button">SALJU: ON</button>
-        <button class="hud-btn" id="btn-toggle-sfx" type="button">SFX: ON</button>
-        <button class="hud-btn hud-btn-green" id="btn-upload-3" type="button" title="Unggah 3 foto dari perangkat">UNGGAH 3 FOTO</button>
-        <button class="hud-btn hud-btn-icon" id="admin-open-btn" type="button" title="Pengaturan Pixora & Google Drive">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-      </div>
-    </header>
-
     <!-- HERO LIVE CAMERA MIRROR (Expands to True 100vw x 100vh Fullscreen During Photo Capture!) -->
     <div class="mirror-camera-stage" id="mirror-camera-stage">
       <div class="mirror-camera-frame" id="mirror-camera-frame">
@@ -145,7 +112,7 @@
             <circle cx="32" cy="8" r="4.5" fill="#fde047"/>
           </svg>
           <strong id="camera-status-title">Menyiapkan Kamera Natal...</strong>
-          <span id="camera-status-message">Izinkan akses kamera di browser untuk langsung melihat wajahmu, atau klik "Unggah 3 Foto" di kanan atas.</span>
+          <span id="camera-status-message">Izinkan akses kamera di browser untuk langsung mulai berpose.</span>
           <button id="camera-retry" class="camera-retry-btn" type="button" hidden>Coba Aktifkan Kamera</button>
         </div>
 
@@ -154,12 +121,6 @@
         <span class="frame-corner corner-tr"></span>
         <span class="frame-corner corner-bl"></span>
         <span class="frame-corner corner-br"></span>
-
-        <!-- Live Style Tag (visible when idle) -->
-        <div class="live-look-pill" id="live-look-pill">
-          <span class="live-dot"></span>
-          <span id="live-look-text">CLASSIC NOEL &middot; 3 POSE OTOMATIS</span>
-        </div>
 
         <!-- FULLSCREEN CAPTURE OVERLAY HUD (Only visible while shooting!) -->
         <div class="fullscreen-hud" id="fullscreen-hud" hidden>
@@ -186,22 +147,8 @@
       </div>
     </div>
 
-    <!-- Bottom Festive Floating Dock: Live Style Chips + Giant Red-Gold Shutter Button -->
-    <footer class="mirror-dock" id="mirror-dock">
-      <div class="dock-styles" id="dock-styles" aria-label="Pilih Gaya Natal">
-        {% for style in styles %}
-        <button
-          type="button"
-          class="look-chip {{ 'active' if loop.first else '' }}"
-          data-style="{{ style.id }}"
-          data-name="{{ style.name }}"
-          data-filter="{{ style.css_filter }}">
-          <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=2" alt="{{ style.name }}">
-          <span>{{ style.name }}</span>
-        </button>
-        {% endfor %}
-      </div>
-
+    <!-- Single Clean Button Below Camera (No White Bar!) -->
+    <div class="mirror-bottom-cta" id="mirror-bottom-cta">
       <button class="festive-shutter-cta" id="btn-start-shoot" type="button">
         <span class="shutter-ornament-icon" aria-hidden="true"></span>
         <span class="shutter-cta-text">
@@ -209,7 +156,7 @@
           <small>FULLSCREEN &middot; 3 POSE</small>
         </span>
       </button>
-    </footer>
+    </div>
   </section>
 
   <!-- ======================================================================= -->
@@ -252,16 +199,15 @@
           <p class="live-strip-hint">Preview langsung &middot; Klik slot foto mana saja untuk <b>Retake 1 Pose</b></p>
         </div>
 
-        <!-- RIGHT: FRAME + STYLE + PIXORA ENGINE + OPTIONAL NAME/EMAIL + PRINT/QR CTA -->
+        <!-- RIGHT: CLEAN FRAME PICKER ONLY + SAVE & QR CTA -->
         <div class="studio-controls">
-          <!-- 1. Frame Picker -->
-          <div class="studio-panel-card">
+          <div class="studio-panel-card studio-panel-frames-only">
             <div class="panel-card-head">
-              <span class="panel-step">01</span>
+              <span class="panel-step">&#9733;</span>
               <strong>PILIH FRAME NATAL</strong>
-              <small>MERAH &middot; PUTIH &middot; HIJAU</small>
+              <small>STRIP &middot; SCRAPBOOK &middot; KOLASE</small>
             </div>
-            <div class="studio-frame-grid" id="studio-frame-grid">
+            <div class="studio-frame-grid studio-frame-grid-large" id="studio-frame-grid">
               {% for frame in frames %}
               <button type="button" class="studio-frame-btn {{ 'selected' if loop.first else '' }}" data-frame-id="{{ frame.id }}" data-frame-url="{{ frame.url }}">
                 <img src="{{ frame.url }}" alt="{{ frame.label }}" loading="lazy">
@@ -269,46 +215,6 @@
               </button>
               {% endfor %}
             </div>
-          </div>
-
-          <!-- 2. Engine + Christmas Look -->
-          <div class="studio-panel-card">
-            <div class="panel-card-head">
-              <span class="panel-step">02</span>
-              <strong>GAYA &amp; ENGINE RENDER</strong>
-              <div class="mini-engine-toggle" id="studio-engine-toggle">
-                <button type="button" class="mini-eng-btn active" data-engine="filter">Filter Cepat</button>
-                <button type="button" class="mini-eng-btn" data-engine="ai">Pixora AI</button>
-              </div>
-            </div>
-            <div class="studio-style-grid" id="studio-style-grid">
-              {% for style in styles %}
-              <button
-                type="button"
-                class="studio-style-pill {{ 'selected' if loop.first else '' }}"
-                data-style="{{ style.id }}"
-                data-name="{{ style.name }}"
-                data-filter="{{ style.css_filter }}">
-                <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=2" alt="{{ style.name }}">
-                <div>
-                  <strong>{{ style.name }}</strong>
-                  <small>{{ style.mood }}</small>
-                </div>
-              </button>
-              {% endfor %}
-            </div>
-          </div>
-
-          <!-- 3. Optional Guest Name & Email for Google Drive -->
-          <div class="studio-panel-card studio-guest-row">
-            <label class="studio-field">
-              <span>NAMA FOLDER DRIVE (OPSIONAL)</span>
-              <input id="studio-guest-name" type="text" maxlength="32" placeholder="Contoh: Keluarga Putra">
-            </label>
-            <label class="studio-field">
-              <span>EMAIL (OPSIONAL &mdash; KIRIM LINK DRIVE)</span>
-              <input id="studio-guest-email" type="email" maxlength="96" placeholder="nama@gmail.com">
-            </label>
           </div>
 
           <!-- Final Process & Upload CTA -->
@@ -376,34 +282,39 @@
           <a id="qr-hero-link" class="qr-hero-link" href="#" target="_blank" rel="noopener" hidden>Buka Folder Google Drive &nearr;</a>
           <p class="qr-hero-alert" id="qr-hero-alert" hidden></p>
           <button id="btn-retry-drive" class="retry-drive-btn" type="button" hidden>COBA UNGGAH GOOGLE DRIVE LAGI</button>
-
-          <!-- Optional Send Link to Email -->
-          <div class="result-email-card">
-            <label for="result-late-email">KIRIM TAUTAN GOOGLE DRIVE KE EMAIL:</label>
-            <div class="result-email-form">
-              <input id="result-late-email" type="email" maxlength="96" placeholder="nama@gmail.com">
-              <button id="btn-send-email" type="button">KIRIM</button>
-            </div>
-            <span class="email-sent-status" id="email-sent-status" hidden></span>
-          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- PROCESSING LOADER MODAL -->
+  <!-- PROCESSING LOADER MODAL (Animated Spinning Christmas Star!) -->
   <div class="modal-backdrop" id="processing-modal" hidden>
     <div class="modal-card processing-card">
-      <div class="processing-tree-loader" aria-hidden="true">
-        <svg viewBox="0 0 90 110" width="84" height="102">
-          <rect x="38" y="88" width="14" height="16" rx="2" fill="#78350f"/>
-          <polygon points="45,14 20,50 30,50 12,88 78,88 60,50 70,50" fill="#166534"/>
-          <polygon points="45,14 45,88 78,88 60,50 70,50" fill="#15803d"/>
-          <circle cx="38" cy="46" r="4.5" fill="#ef4444" class="twinkle t1"/>
-          <circle cx="52" cy="56" r="4.5" fill="#fde047" class="twinkle t2"/>
-          <circle cx="32" cy="72" r="5" fill="#ffffff" class="twinkle t3"/>
-          <circle cx="58" cy="74" r="5" fill="#ef4444" class="twinkle t1"/>
-          <polygon points="45,4 48,11 55,12 50,16 51,23 45,19 39,23 40,16 35,12 42,11" fill="#fde047" class="tree-star"/>
+      <div class="star-spinner-stage" aria-hidden="true">
+        <div class="star-glow-ring"></div>
+        <div class="star-orbit">
+          <span class="mini-sparkle s1"></span>
+          <span class="mini-sparkle s2"></span>
+          <span class="mini-sparkle s3"></span>
+        </div>
+        <svg class="spinning-christmas-star" viewBox="0 0 120 120" width="96" height="96">
+          <defs>
+            <linearGradient id="starGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef9c3"/>
+              <stop offset="48%" stop-color="#facc15"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <polygon
+            points="60,8 73,42 110,44 81,66 91,102 60,81 29,102 39,66 10,44 47,42"
+            fill="url(#starGoldGrad)"
+            stroke="#b45309"
+            stroke-width="2.5"
+            stroke-linejoin="round"/>
+          <polygon
+            points="60,24 67,47 90,48 72,62 78,84 60,71 42,84 48,62 30,48 53,47"
+            fill="#fef08a"
+            opacity="0.72"/>
         </svg>
       </div>
       <span class="studio-eyebrow">MERACIK KADO NATALMU</span>
@@ -412,7 +323,7 @@
         <div class="progress-bar" id="progress-bar"></div>
       </div>
       <div class="progress-meta">
-        <span id="processing-phase">Memproses 3 foto Natal...</span>
+        <span id="processing-phase">Menyiapkan 3 foto Natal...</span>
         <strong id="processing-pct">0%</strong>
       </div>
     </div>
@@ -483,6 +394,6 @@
     window.CHRISTMAS_DRIVE_STATUS = {{ drive_status | tojson }};
     window.CHRISTMAS_AI_STATUS = {{ ai_status | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='2') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='4') }}"></script>
 </body>
 </html>

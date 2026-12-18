@@ -986,51 +986,37 @@ def _update_progress(job_id, phase, pct):
             JOBS[job_id].update(progress=int(min(99, max(0, pct))), phase=phase)
 
 
-def run_job(job_id, image_paths, style, guest_name, guest_email=None, frame_rel_path=None,
-            render_mode='filter', ai_model_key=None):
+def run_job(job_id, image_paths, frame_rel_path=None):
     _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
 
     try:
-        styled_paths = [os.path.join(processed_dir, f'christmas_{i + 1:02d}.jpg') for i in range(len(image_paths))]
-        used_engine = 'filter'
-        ai_fallback_note = ''
+        # Photobooth biasa: pertahankan foto asli yang jernih & natural (EXIF-corrected) tanpa ubah style/AI
+        clean_paths = []
+        for idx, image_path in enumerate(image_paths):
+            _update_progress(job_id, f'Menyiapkan foto {idx + 1} dari 3...', 18 + idx * 16)
+            out_path = os.path.join(processed_dir, f'christmas_{idx + 1:02d}.jpg')
+            with Image.open(image_path) as raw:
+                rgb = ImageOps.exif_transpose(raw).convert('RGB')
+                rgb.save(out_path, format='JPEG', quality=95, optimize=True)
+            clean_paths.append(out_path)
 
-        if render_mode == 'ai':
-            _update_progress(job_id, 'Mengirim 3 foto ke Pixora AI Natal...', 22)
-            try:
-                _render_3shot_grid_via_pixora_ai(image_paths, style, styled_paths, ai_model_key=ai_model_key)
-                used_engine = 'ai'
-                _update_progress(job_id, 'Pixora AI selesai melukis tema Natal!', 74)
-            except Exception as ai_exc:
-                ai_fallback_note = f'Pixora AI sedang sibuk ({str(ai_exc)[:90]}), beralih ke Filter Natal Instan.'
-                print(f'[Pixora AI Fallback] {ai_exc}')
-                for idx, image_path in enumerate(image_paths):
-                    _update_progress(job_id, f'Menerapkan Filter Natal Instan ({idx + 1}/3)...', 35 + idx * 14)
-                    _apply_christmas_filter(image_path, style['id'], styled_paths[idx], seed=idx + 1)
-        else:
-            for idx, image_path in enumerate(image_paths):
-                _update_progress(job_id, f'Meracik nuansa Natal foto {idx + 1} dari 3...', 18 + idx * 18)
-                _apply_christmas_filter(image_path, style['id'], styled_paths[idx], seed=idx + 1)
-
-        _update_progress(job_id, 'Menyusun Photostrip Natal, GIF Salju & Story...', 78)
+        _update_progress(job_id, 'Menyusun Photostrip Natal, GIF & Story...', 70)
         gif_path, jpg_frame_path, story_path, zip_path = _make_outputs(
-            job_path, image_paths, styled_paths, frame_rel_path=frame_rel_path
+            job_path, clean_paths, clean_paths, frame_rel_path=frame_rel_path
         )
 
+        stamp = time.strftime('%Y-%m-%d %H-%M')
+        session_label = f'Natal {stamp}'
         done_payload = {
             'status': 'done',
             'gif': 'christmas-loop.gif',
             'frame': 'christmas-frame.jpg',
             'story': 'christmas-story.jpg',
             'zip': 'christmas-semua-foto.zip',
-            'guest_name': guest_name,
-            'guest_email': guest_email or '',
-            'style': style['name'],
-            'engine_used': used_engine,
-            'ai_fallback_note': ai_fallback_note,
+            'guest_name': session_label,
             'progress': 100,
             'phase': 'Selesai! Selamat Natal!',
         }
@@ -1038,15 +1024,11 @@ def run_job(job_id, image_paths, style, guest_name, guest_email=None, frame_rel_
         # Auto-upload via Pixora Google Drive API (GAS Webhook / OAuth)
         drive_cfg = gdrive_uploader.get_drive_status()
         if drive_cfg.get('configured'):
-            _update_progress(job_id, 'Mengunggah ke Google Drive & membuat QR Code...', 90)
-            drive_res = gdrive_uploader.upload_job_to_drive(
-                job_id, job_path, guest_name, guest_email=guest_email
-            )
+            _update_progress(job_id, 'Mengunggah ke Google Drive & membuat QR Code...', 86)
+            drive_res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label)
             if drive_res.get('success'):
                 done_payload['drive_url'] = drive_res['drive_url']
                 done_payload['qr_base64'] = drive_res['qr_base64']
-                done_payload['email_sent'] = drive_res.get('email_sent', False)
-                done_payload['email_sent_to'] = drive_res.get('email_sent_to')
             else:
                 done_payload['drive_error'] = drive_res.get('message') or drive_res.get('error')
 
@@ -1118,19 +1100,11 @@ def health():
 
 @app.post('/api/captures')
 def create_capture():
-    """Accept 3 direct shots from our custom Christmas Mirror Booth mechanic."""
+    """Accept 3 direct shots from Christmas Photobooth (pure original photos + selected Christmas frame)."""
     _load_runtime_config()
     images = request.files.getlist('photos')
-    style_id = (request.form.get('style') or 'classic_noel').strip()
     frame_rel_path = (request.form.get('frame') or '').strip() or None
-    render_mode = (request.form.get('render_mode') or 'filter').strip().lower()
-    if render_mode not in ('filter', 'ai'):
-        render_mode = 'filter'
-    ai_model_key = (request.form.get('ai_model') or '').strip().lower() or None
-    guest_name = ' '.join(request.form.get('guest_name', '').split())[:32] or 'Sobat Natal'
-    guest_email = request.form.get('guest_email', '').strip()[:96]
 
-    style = next((item for item in STYLES if item['id'] == style_id), STYLES[0])
     if len(images) != 3 or any(not image.filename for image in images):
         return jsonify(error='Sesi membutuhkan tepat 3 foto untuk photostrip Natal.'), 400
 
@@ -1149,17 +1123,12 @@ def create_capture():
     with JOBS_LOCK:
         JOBS[job_id] = {
             'status': 'processing',
-            'style': style['name'],
-            'guest_name': guest_name,
-            'guest_email': guest_email,
-            'render_mode': render_mode,
-            'progress': 6,
-            'phase': 'Menyiapkan foto Natal...',
+            'progress': 8,
+            'phase': 'Menyiapkan 3 foto Natal...',
         }
 
     if os.environ.get('VERCEL'):
-        run_job(job_id, image_paths, style, guest_name, guest_email=guest_email,
-                frame_rel_path=frame_rel_path, render_mode=render_mode, ai_model_key=ai_model_key)
+        run_job(job_id, image_paths, frame_rel_path=frame_rel_path)
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -1173,23 +1142,17 @@ def create_capture():
         return jsonify(
             job_id=job_id,
             status='done',
-            style=job.get('style', style['name']),
-            engine_used=job.get('engine_used', 'filter'),
-            ai_fallback_note=job.get('ai_fallback_note', ''),
-            guest_name=guest_name,
             gif_url=gif_b64,
             frame_url=frame_b64,
             story_url=story_b64,
             drive_url=job.get('drive_url'),
             qr_base64=job.get('qr_base64'),
             drive_error=job.get('drive_error'),
-            email_sent=job.get('email_sent', False),
-            email_sent_to=job.get('email_sent_to') or guest_email,
         ), 200
 
     threading.Thread(
         target=run_job,
-        args=(job_id, image_paths, style, guest_name, guest_email, frame_rel_path, render_mode, ai_model_key),
+        args=(job_id, image_paths, frame_rel_path),
         daemon=True,
     ).start()
     return jsonify(job_id=job_id), 202

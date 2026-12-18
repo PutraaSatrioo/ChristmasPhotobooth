@@ -255,23 +255,11 @@
   // Sync Style & Render Engine Across Mirror Stage and Live Strip Studio
   // ---------------------------------------------------------------------------
   function applyStyleVisuals() {
-    if (video) video.style.filter = activeStyleFilter || '';
-    if (liveLookText) {
-      const modeLabel = renderEngine === 'ai' ? 'PIXORA AI' : 'FILTER CEPAT';
-      liveLookText.textContent = `${activeStyleName.toUpperCase()} · ${modeLabel} · 3 POSE`;
-    }
-    // Sync active chips on Mirror Dock
-    document.querySelectorAll('#dock-styles .look-chip').forEach((el) => {
-      el.classList.toggle('active', el.dataset.style === activeStyleId);
-    });
-    // Sync active cards in Strip Studio
-    document.querySelectorAll('#studio-style-grid .studio-style-pill').forEach((el) => {
-      el.classList.toggle('selected', el.dataset.style === activeStyleId);
-    });
-    // Live-filter the 3 slot previews on the Interactive Strip!
+    // Pure classic Christmas photobooth — keep natural crisp camera & photos!
+    if (video) video.style.filter = '';
     for (let i = 0; i < 3; i++) {
       const slotImg = document.getElementById(`studio-slot-img-${i}`);
-      if (slotImg) slotImg.style.filter = activeStyleFilter || '';
+      if (slotImg) slotImg.style.filter = '';
     }
   }
 
@@ -450,8 +438,13 @@
     captureAborted = true;
   });
 
-  // Spacebar shortcut on mirror stage to start fullscreen shoot immediately!
+  // Spacebar shortcut on mirror stage to start fullscreen shoot immediately; Ctrl+Shift+A opens Admin
   window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+      e.preventDefault();
+      openAdminModal();
+      return;
+    }
     if (e.code === 'Space' && !mirrorStage.hidden && !isCapturing && document.getElementById('admin-modal').hidden) {
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       e.preventDefault();
@@ -566,12 +559,7 @@
       return;
     }
 
-    const guestName = (document.getElementById('studio-guest-name')?.value || '').trim() || 'Sobat Natal';
-    const guestEmail = (document.getElementById('studio-guest-email')?.value || '').trim();
-
-    setProcessingProgress(8, renderEngine === 'ai'
-      ? `Mengirim 3 pose ke Pixora AI (${activeStyleName})...`
-      : `Meracik Photostrip Natal (${activeStyleName})...`);
+    setProcessingProgress(10, 'Menyiapkan 3 foto Natal...');
     processingModal.hidden = false;
 
     try {
@@ -579,11 +567,7 @@
       capturedShots.forEach((shot, idx) => {
         form.append('photos', shot.blob, shot.name || `pose_${idx + 1}.jpg`);
       });
-      form.append('style', activeStyleId);
       if (activeFrameId) form.append('frame', activeFrameId);
-      form.append('render_mode', renderEngine);
-      form.append('guest_name', guestName);
-      form.append('guest_email', guestEmail);
 
       const res = await fetch('/api/captures', { method: 'POST', body: form });
       const data = await res.json();
@@ -714,15 +698,7 @@
     }
 
     const noteEl = document.getElementById('result-engine-note');
-    if (data.ai_fallback_note) {
-      noteEl.textContent = data.ai_fallback_note;
-      noteEl.hidden = false;
-    } else {
-      noteEl.textContent = data.engine_used === 'ai'
-        ? `Diproses oleh Pixora AI · Gaya: ${data.style}`
-        : `Filter Cepat Natal · Gaya: ${data.style}`;
-      noteEl.hidden = false;
-    }
+    if (noteEl) noteEl.hidden = true;
 
     const alertBox = document.getElementById('qr-hero-alert');
     if (data.drive_error && !currentDriveQr) {
@@ -730,16 +706,6 @@
       alertBox.hidden = false;
     } else {
       alertBox.hidden = true;
-    }
-
-    const emailStatus = document.getElementById('email-sent-status');
-    const lateEmailInput = document.getElementById('result-late-email');
-    if (lateEmailInput) lateEmailInput.value = data.guest_email || '';
-    if (data.email_sent && data.email_sent_to) {
-      emailStatus.textContent = `Tautan Drive terkirim ke ${data.email_sent_to}`;
-      emailStatus.hidden = false;
-    } else {
-      emailStatus.hidden = true;
     }
 
     switchResultTab('frame');
@@ -850,7 +816,7 @@
   const adminPinInput = document.getElementById('admin-pin-input');
   const adminPinError = document.getElementById('admin-pin-error');
 
-  document.getElementById('admin-open-btn')?.addEventListener('click', () => {
+  function openAdminModal() {
     adminModal.hidden = false;
     adminPinError.hidden = true;
     if (adminPinCache) {
@@ -861,7 +827,9 @@
       adminPinInput.value = '';
       adminPinInput.focus();
     }
-  });
+  }
+
+  document.getElementById('admin-open-btn')?.addEventListener('click', openAdminModal);
 
   document.getElementById('admin-close-btn')?.addEventListener('click', () => {
     adminModal.hidden = true;
