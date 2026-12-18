@@ -1,6 +1,7 @@
-"""Christmas Photobooth — Festive Red & White Photobooth with Google Drive Upload & QR Code."""
+"""Christmas Photobooth — Original Instant Mirror Booth powered by Pixora APIs (AI, Google Drive & Bootstrap)."""
 import base64
 import html as _html
+import json
 import math
 import os
 import random
@@ -15,6 +16,7 @@ from io import BytesIO
 
 import numpy as np
 import requests
+from requests.adapters import HTTPAdapter
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 from werkzeug.utils import secure_filename
@@ -53,58 +55,93 @@ RUNTIME_CFG_FILE = (
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
 AUDIO_EXTENSIONS = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac')
 
+# Curated Christmas Looks — each works in BOTH "Filter Cepat" AND "Pixora AI Natal"!
 STYLES = [
     {
         'id': 'classic_noel',
         'name': 'Classic Noel',
-        'mood': 'Merah hangat & kilau bokeh Natal',
+        'badge': 'FAVORIT',
+        'mood': 'Merah Natal hangat & kilau bokeh',
         'css_filter': 'contrast(1.06) saturate(1.18) sepia(0.08)',
+        'prompt_desc': (
+            'classic festive Christmas portrait oil painting style, glowing red and white holiday decor, '
+            'twinkling golden Christmas tree bokeh lights, evergreen pine garlands, warm cozy cinematic lighting, '
+            'rich painterly brushstrokes, joyful holiday atmosphere'
+        ),
     },
     {
         'id': 'snowy_wonderland',
-        'name': 'Snowy Glow',
-        'mood': 'Nuansa musim dingin & salju jatuh',
+        'name': 'Snowy Magic',
+        'badge': 'SALJU',
+        'mood': 'Salju turun & kilau musim dingin',
         'css_filter': 'brightness(1.06) contrast(1.04) saturate(0.92) hue-rotate(-6deg)',
+        'prompt_desc': (
+            'magical Winter Wonderland Christmas illustration style, softly falling glowing snowflakes, '
+            'frosted evergreen pine trees covered in snow, shimmering icy silver and crimson accents, '
+            'dreamy fairytale Christmas Eve atmosphere, crisp facial details'
+        ),
     },
     {
         'id': 'cozy_fireplace',
-        'name': 'Cozy Warm',
-        'mood': 'Cahaya lilin hangat & suasana akrab',
+        'name': 'Cozy Santa',
+        'badge': 'HANGAT',
+        'mood': 'Suasana perapian & kado Natal',
         'css_filter': 'contrast(1.05) saturate(1.12) sepia(0.22) brightness(1.02)',
+        'prompt_desc': (
+            'cozy Santa workshop Christmas storybook illustration style, warm glowing amber fireplace light, '
+            'festive red ribbons, wrapped gifts, holly leaves, sparkling golden fairy lights, charming painterly warmth'
+        ),
     },
     {
         'id': 'candy_cane_pop',
         'name': 'Candy Pop',
-        'mood': 'Cerah ceria merah & putih kontras',
+        'badge': 'CERIA',
+        'mood': 'Merah putih ceria ala permen Natal',
         'css_filter': 'contrast(1.14) saturate(1.28) brightness(1.04)',
+        'prompt_desc': (
+            'vibrant playful 3D animated holiday film style like a modern Christmas movie, crisp peppermint '
+            'red and snow white palette, pine green ornaments, sparkling snow confetti, bright joyful studio lighting'
+        ),
     },
     {
         'id': 'pine_evergreen',
         'name': 'Pine & Holly',
-        'mood': 'Sinematik hijau cemara & hangat',
+        'badge': 'ELEGAN',
+        'mood': 'Cemara hijau sinematik & emas',
         'css_filter': 'contrast(1.08) saturate(1.05) hue-rotate(6deg) brightness(0.98)',
-    },
-    {
-        'id': 'vintage_christmas',
-        'name': 'Vintage Noel',
-        'mood': 'Sentuhan film klasik Natal 90-an',
-        'css_filter': 'contrast(0.96) sepia(0.26) saturate(0.95) brightness(1.03)',
+        'prompt_desc': (
+            'elegant Nordic Christmas fine-art painting style, deep emerald pine forest background, '
+            'crimson holly berries, glowing golden starlight, timeless editorial holiday portrait brushwork'
+        ),
     },
     {
         'id': 'golden_eve',
         'name': 'Golden Eve',
+        'badge': 'BINTANG',
         'mood': 'Kilau bintang emas Malam Natal',
         'css_filter': 'brightness(1.05) contrast(1.06) saturate(1.15) sepia(0.16)',
-    },
-    {
-        'id': 'natural_snow',
-        'name': 'Natural Snow',
-        'mood': 'Warna alami dengan efek salju halus',
-        'css_filter': 'contrast(1.03) saturate(1.04)',
+        'prompt_desc': (
+            'luminous Golden Christmas Eve watercolor and gouache art style, sparkling champagne gold stars, '
+            'soft glowing cathedral candlelight, festive crimson and snow white highlights, magical holiday radiance'
+        ),
     },
 ]
 
-ADMIN_ALLOWED_KEYS = (
+_PIXORA_CONFIG_KEYS = (
+    'PHOTOBOOTH_ENGINE',
+    'DEFAULT_AI_MODEL',
+    'ENABLED_AI_MODELS',
+    'BIFROST_API_URL',
+    'IMAGE_API_KEY',
+    'QWEN_BIFROST_MODEL',
+    'BONSAI_IMAGE_MODEL',
+    'IMAGE_HEALTH_URL',
+    'IMAGE_API_URL',
+    'COLAB_IMAGE_MODEL',
+    'BONSAI_API_STEPS',
+    'IMAGE_API_MODE',
+    'IMAGE_API_GRID_WIDTH',
+    'IMAGE_API_GRID_HEIGHT',
     'GAS_WEBHOOK_URL',
     'GDRIVE_FOLDER_ID',
     'FRAME_GDRIVE_FOLDER_ID',
@@ -115,13 +152,28 @@ ADMIN_ALLOWED_KEYS = (
     'SMTP_USER',
     'SMTP_PASSWORD',
     'ADMIN_PIN',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
 )
+
+_DEFAULT_AI_PREFS_SUPABASE_URL = 'https://sxterbglnymmgonxobpk.supabase.co'
+_DEFAULT_AI_PREFS_SUPABASE_ANON_KEY = 'sb_publishable_wLniC2clRroB89e4lxQrJg_BBbHX-NC'
+_VALID_AI_MODELS = ('qwen_bifrost', 'bonsai', 'qwen_colab')
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 RUNTIME_CFG_LOCK = threading.Lock()
+RUNTIME_CFG_CACHE = {}
+RUNTIME_CFG_FETCHED_AT = 0.0
+NESAMATE_BOOTSTRAP_CACHE = {}
+NESAMATE_BOOTSTRAP_AT = 0.0
+NESAMATE_BOOTSTRAP_LOCK = threading.Lock()
 FRAME_TEMPLATE_CACHE = {}
 FRAME_TEMPLATE_LOCK = threading.Lock()
+HTTP_SESSION = None
+HTTP_SESSION_LOCK = threading.Lock()
+API_RR_INDEX = 0
+API_RR_LOCK = threading.Lock()
 
 app = Flask(
     __name__,
@@ -134,28 +186,135 @@ LANCZOS = getattr(Image, 'Resampling', Image).LANCZOS
 
 
 # -----------------------------------------------------------------------------
-# Runtime Configuration
+# HTTP Session & Pixora Centralized Bootstrap Sync (NesaMate + Supabase + Local)
 # -----------------------------------------------------------------------------
 
-def _load_runtime_config():
-    with RUNTIME_CFG_LOCK:
-        if not os.path.isfile(RUNTIME_CFG_FILE):
-            return
+def _get_http_session():
+    global HTTP_SESSION
+    with HTTP_SESSION_LOCK:
+        if HTTP_SESSION is None:
+            session = requests.Session()
+            adapter = HTTPAdapter(pool_connections=8, pool_maxsize=8)
+            session.mount('https://', adapter)
+            session.mount('http://', adapter)
+            HTTP_SESSION = session
+        return HTTP_SESSION
+
+
+def _nesamate_config():
+    api_base = os.environ.get('NESAMATE_API_BASE', 'https://nesamate.vercel.app/api').strip().rstrip('/')
+    pos_key = os.environ.get('NESAMATE_POS_KEY', 'nesa-pos-1-secret-key').strip()
+    return api_base, pos_key
+
+
+def _nesamate_fetch_bootstrap(force=False):
+    """Fetch Pixora's live centralized config (AI URLs, IMAGE_API_KEY, GAS_WEBHOOK_URL, Drive) from NesaMate."""
+    global NESAMATE_BOOTSTRAP_CACHE, NESAMATE_BOOTSTRAP_AT
+    now = time.time()
+    ttl = max(15, int(os.environ.get('NESAMATE_BOOTSTRAP_TTL', '60')))
+    with NESAMATE_BOOTSTRAP_LOCK:
+        if not force and NESAMATE_BOOTSTRAP_CACHE and (now - NESAMATE_BOOTSTRAP_AT) < ttl:
+            return dict(NESAMATE_BOOTSTRAP_CACHE)
+        api_base, pos_key = _nesamate_config()
+        if not api_base or not pos_key:
+            return dict(NESAMATE_BOOTSTRAP_CACHE)
         try:
-            with open(RUNTIME_CFG_FILE, 'r', encoding='utf-8') as fh:
-                data = json.load(fh)
-            if isinstance(data, dict):
-                for key, val in data.items():
-                    if key in ADMIN_ALLOWED_KEYS and val is not None:
-                        os.environ[key] = str(val).strip()
-        except Exception:
-            pass
+            resp = _get_http_session().get(
+                f'{api_base}/pos/bootstrap',
+                headers={'x-pos-key': pos_key},
+                timeout=3.5,
+            )
+            if resp.ok and resp.content:
+                data = resp.json()
+                if isinstance(data, dict):
+                    raw_cfg = data.get('config') if isinstance(data.get('config'), dict) else {}
+                    parsed = {}
+                    for k, v in raw_cfg.items():
+                        key = str(k).strip()
+                        if key in _PIXORA_CONFIG_KEYS and v is not None:
+                            val = str(v).strip()
+                            if val:
+                                parsed[key] = val
+                    if data.get('supabase_url'):
+                        parsed['SUPABASE_URL'] = str(data['supabase_url']).strip()
+                    if data.get('supabase_anon_key'):
+                        parsed['SUPABASE_ANON_KEY'] = str(data['supabase_anon_key']).strip()
+                    NESAMATE_BOOTSTRAP_CACHE = parsed
+                    NESAMATE_BOOTSTRAP_AT = now
+        except Exception as exc:
+            print(f'[Pixora Bootstrap] Notice (offline/skip): {exc}')
+        return dict(NESAMATE_BOOTSTRAP_CACHE)
+
+
+def _fetch_supabase_pixora_config():
+    """Optional fallback: read Pixora's Supabase pixora_config row for AI preferences."""
+    sb_url = (os.environ.get('PIXORA_AI_SUPABASE_URL') or _DEFAULT_AI_PREFS_SUPABASE_URL).strip().rstrip('/')
+    sb_key = (os.environ.get('PIXORA_AI_SUPABASE_ANON_KEY') or _DEFAULT_AI_PREFS_SUPABASE_ANON_KEY).strip()
+    if not sb_url or not sb_key:
+        return {}
+    try:
+        resp = _get_http_session().get(
+            f'{sb_url}/rest/v1/pixora_config?id=eq.colab_api&select=config',
+            headers={
+                'apikey': sb_key,
+                'Authorization': f'Bearer {sb_key}',
+                'Content-Type': 'application/json',
+            },
+            timeout=3,
+        )
+        if resp.ok:
+            rows = resp.json()
+            if isinstance(rows, list) and rows and isinstance(rows[0].get('config'), dict):
+                return rows[0]['config']
+    except Exception:
+        pass
+    return {}
+
+
+def _load_runtime_config(force=False):
+    """Merge local .runtime_config.json + Pixora NesaMate bootstrap + Supabase AI prefs into os.environ."""
+    global RUNTIME_CFG_CACHE, RUNTIME_CFG_FETCHED_AT
+    now = time.time()
+    with RUNTIME_CFG_LOCK:
+        if not force and RUNTIME_CFG_FETCHED_AT and (now - RUNTIME_CFG_FETCHED_AT) < 60:
+            return dict(RUNTIME_CFG_CACHE)
+
+        merged = {}
+        # 1. Pixora centralized bootstrap (BIFROST_API_URL, IMAGE_API_KEY, GAS_WEBHOOK_URL, etc.)
+        boot_cfg = _nesamate_fetch_bootstrap(force=force)
+        merged.update(boot_cfg)
+
+        # 2. Pixora Supabase AI prefs (DEFAULT_AI_MODEL, ENABLED_AI_MODELS)
+        sb_cfg = _fetch_supabase_pixora_config()
+        for k in ('DEFAULT_AI_MODEL', 'ENABLED_AI_MODELS'):
+            if sb_cfg.get(k):
+                merged[k] = str(sb_cfg[k]).strip()
+
+        # 3. Local admin overrides take precedence when saved explicitly
+        if os.path.isfile(RUNTIME_CFG_FILE):
+            try:
+                with open(RUNTIME_CFG_FILE, 'r', encoding='utf-8') as fh:
+                    local_data = json.load(fh)
+                if isinstance(local_data, dict):
+                    for k, v in local_data.items():
+                        if k in _PIXORA_CONFIG_KEYS and v is not None and str(v).strip():
+                            merged[k] = str(v).strip()
+            except Exception:
+                pass
+
+        for k, v in merged.items():
+            if v:
+                os.environ[k] = v
+
+        RUNTIME_CFG_CACHE = merged
+        RUNTIME_CFG_FETCHED_AT = now
+        return dict(merged)
 
 
 def _save_runtime_config(updates):
     clean = {}
     for key, val in updates.items():
-        if key in ADMIN_ALLOWED_KEYS and val is not None:
+        if key in _PIXORA_CONFIG_KEYS and val is not None:
             clean[key] = str(val).strip()
     if not clean:
         return False
@@ -170,29 +329,44 @@ def _save_runtime_config(updates):
                 existing = {}
         existing.update(clean)
         for key, val in clean.items():
-            os.environ[key] = val
+            if val:
+                os.environ[key] = val
+            else:
+                os.environ.pop(key, None)
         try:
             with open(RUNTIME_CFG_FILE, 'w', encoding='utf-8') as fh:
                 json.dump(existing, fh, indent=2)
         except OSError:
             pass
 
-        # Also sync gdrive_config.json if folder_id was updated locally
-        if 'GDRIVE_FOLDER_ID' in clean and not os.environ.get('VERCEL'):
+        if 'GDRIVE_FOLDER_ID' in clean and clean['GDRIVE_FOLDER_ID'] and not os.environ.get('VERCEL'):
             try:
                 with open(gdrive_uploader.CONFIG_FILE, 'w', encoding='utf-8') as cfg_fh:
                     json.dump({'folder_id': clean['GDRIVE_FOLDER_ID']}, cfg_fh, indent=2)
             except OSError:
                 pass
+
+        RUNTIME_CFG_CACHE.update(clean)
     return True
 
 
-import json  # noqa: E402
-_load_runtime_config()
+def _get_pixora_ai_status():
+    _load_runtime_config()
+    api_key = os.environ.get('IMAGE_API_KEY', '').strip()
+    bifrost = os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+    colab = os.environ.get('IMAGE_API_URL', '').strip()
+    default_model = os.environ.get('DEFAULT_AI_MODEL', 'qwen_bifrost').strip().lower()
+    if default_model not in _VALID_AI_MODELS:
+        default_model = 'qwen_bifrost'
+    return {
+        'configured': bool(api_key and (bifrost or colab)),
+        'default_model': default_model,
+        'has_bifrost': bool(bifrost),
+        'has_colab': bool(colab),
+    }
 
 
 def _get_lan_ip():
-    """Return local LAN IP so phones on the same Wi-Fi can scan the local fallback QR."""
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(0.5)
@@ -205,7 +379,6 @@ def _get_lan_ip():
 
 
 def _build_share_url(job_id):
-    """Build a phone-reachable URL for the job's local Christmas download page."""
     host = request.host
     scheme = request.scheme
     if host.startswith('127.0.0.1') or host.startswith('localhost'):
@@ -217,55 +390,171 @@ def _build_share_url(job_id):
 
 
 # -----------------------------------------------------------------------------
-# Frame Discovery & Slot Detection (Compatible with Pixora PNG frames)
+# Pixora AI Image-to-Image Engine (Qwen Bifrost / Bonsai 4B / Qwen Colab)
 # -----------------------------------------------------------------------------
 
-_GDRIVE_FRAME_SYNC_AT = 0.0
-_GDRIVE_FRAME_SYNC_FOLDER = ''
-_GDRIVE_FRAME_SYNC_LOCK = threading.Lock()
+def _build_ai_models():
+    _load_runtime_config()
+    bifrost_url = os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+    colab_url = os.environ.get('IMAGE_API_URL', bifrost_url).strip()
+    default_steps = int(os.environ.get('BONSAI_API_STEPS', '4'))
+    return {
+        'qwen_bifrost': {
+            'id': 'qwen_bifrost',
+            'display_name': 'Pixora Qwen 2.1',
+            'endpoint': bifrost_url,
+            'model': os.environ.get('QWEN_BIFROST_MODEL', 'vllm/Qwen/Qwen-Image-2.1').strip(),
+            'steps': default_steps,
+            'guidance_scale': float(os.environ.get('QWEN_GUIDANCE_SCALE', '1.0')),
+        },
+        'bonsai': {
+            'id': 'bonsai',
+            'display_name': 'Pixora Bonsai 4B',
+            'endpoint': bifrost_url,
+            'model': os.environ.get('BONSAI_IMAGE_MODEL', 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked').strip(),
+            'steps': int(os.environ.get('BONSAI_MODEL_STEPS', '8')),
+            'guidance_scale': float(os.environ.get('BONSAI_GUIDANCE_SCALE', '1.5')),
+        },
+        'qwen_colab': {
+            'id': 'qwen_colab',
+            'display_name': 'Pixora Qwen Colab',
+            'endpoint': colab_url,
+            'model': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
+            'steps': default_steps,
+            'guidance_scale': 1.0,
+        },
+    }
 
 
-def _frame_cache_dir():
-    return '/tmp/christmas_frames' if os.environ.get('VERCEL') else os.path.join(JOB_DIR, '_frame_cache')
+def _encode_pil_data_url(image, quality=92):
+    buf = BytesIO()
+    image.convert('RGB').save(buf, format='JPEG', quality=quality, optimize=True)
+    return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode('ascii')
 
 
-def _list_gdrive_public_entries(folder_id):
-    resp = requests.get(f'https://drive.google.com/embeddedfolderview?id={folder_id}#list', timeout=15)
-    resp.raise_for_status()
-    raw = re.findall(r'id=["\']entry-([^"\']+)["\'].*?flip-entry-title["\']>([^<]+)<', resp.text, re.S)
-    return [(eid, _html.unescape(title).strip()) for eid, title in raw]
+def _extract_image_bytes_from_chat_result(result, session):
+    content = result['choices'][0]['message']['content']
+    parts = content if isinstance(content, list) else [{'type': 'text', 'text': content}]
+    image_url = None
+    for part in parts:
+        if isinstance(part, dict) and (part.get('image_url') or part.get('image')):
+            value = part.get('image_url') or part.get('image')
+            image_url = value.get('url') if isinstance(value, dict) else value
+            break
+        text_value = part.get('text', '') if isinstance(part, dict) else ''
+        if text_value.startswith(('data:image/', 'https://', 'http://')):
+            image_url = text_value.strip()
+            break
+    if not image_url:
+        raise ValueError('Response Pixora AI tidak berisi image_url.')
+    if image_url.startswith('data:image/'):
+        image_bytes = base64.b64decode(image_url.split(',', 1)[1])
+    else:
+        image_response = session.get(image_url, timeout=60)
+        image_response.raise_for_status()
+        image_bytes = image_response.content
+    with Image.open(BytesIO(image_bytes)) as generated:
+        generated.verify()
+    return image_bytes
 
 
-def _sync_gdrive_frames(force=False):
-    global _GDRIVE_FRAME_SYNC_AT, _GDRIVE_FRAME_SYNC_FOLDER
-    folder_id = os.environ.get('FRAME_GDRIVE_FOLDER_ID', '').strip()
-    if not folder_id:
-        return None
-    cache_root = _frame_cache_dir()
-    now = time.time()
-    with _GDRIVE_FRAME_SYNC_LOCK:
-        if not force and _GDRIVE_FRAME_SYNC_FOLDER == folder_id and (now - _GDRIVE_FRAME_SYNC_AT) < 600:
-            return cache_root if os.path.isdir(cache_root) else None
+def _call_pixora_image_api(prompt, source_data_url, out_width, out_height, ai_model_key=None):
+    global API_RR_INDEX
+    _load_runtime_config()
+    api_key = os.environ.get('IMAGE_API_KEY', '').strip()
+    if not api_key:
+        raise RuntimeError('IMAGE_API_KEY belum tersedia dari bootstrap Pixora.')
+
+    models = _build_ai_models()
+    key = (ai_model_key or os.environ.get('DEFAULT_AI_MODEL', 'qwen_bifrost')).strip().lower()
+    model_cfg = models.get(key) or models['qwen_bifrost']
+    endpoints = [u.strip() for u in (model_cfg.get('endpoint') or '').split(',') if u.strip()]
+    if not endpoints:
+        raise RuntimeError('Endpoint Pixora AI belum dikonfigurasi.')
+
+    with API_RR_LOCK:
+        start = API_RR_INDEX % len(endpoints)
+        API_RR_INDEX += 1
+    ordered = endpoints[start:] + endpoints[:start]
+
+    payload = {
+        'model': model_cfg['model'],
+        'messages': [{'role': 'user', 'content': [
+            {'type': 'text', 'text': prompt},
+            {'type': 'image_url', 'image_url': {'url': source_data_url}},
+        ]}],
+        'extra_body': {
+            'height': out_height,
+            'width': out_width,
+            'num_inference_steps': model_cfg['steps'],
+            'guidance_scale': model_cfg['guidance_scale'],
+        },
+    }
+    session = _get_http_session()
+    timeout = int(os.environ.get('IMAGE_API_TIMEOUT', '140'))
+    last_exc = None
+    for attempt in range(max(2, len(ordered))):
+        endpoint = ordered[attempt % len(ordered)]
         try:
-            entries = _list_gdrive_public_entries(folder_id)
-            cat_dir = os.path.join(cache_root, 'Drive Natal')
-            os.makedirs(cat_dir, exist_ok=True)
-            for eid, title in entries:
-                ext = os.path.splitext(title)[1].lower()
-                if ext not in ALLOWED_EXTENSIONS:
-                    continue
-                target = os.path.join(cat_dir, secure_filename(title) or f'{eid}{ext}')
-                if not os.path.isfile(target) or os.path.getsize(target) < 1024:
-                    dl = requests.get(f'https://drive.google.com/uc?export=download&id={eid}', timeout=25)
-                    if dl.ok and 'text/html' not in dl.headers.get('content-type', '').lower():
-                        with open(target, 'wb') as fh:
-                            fh.write(dl.content)
-            _GDRIVE_FRAME_SYNC_FOLDER = folder_id
-            _GDRIVE_FRAME_SYNC_AT = now
+            resp = session.post(
+                endpoint,
+                json=payload,
+                headers={'Content-Type': 'application/json', 'x-api-key': api_key},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            return _extract_image_bytes_from_chat_result(resp.json(), session)
         except Exception as exc:
-            print(f'[Frame Drive] Sinkronisasi dilewati: {exc}')
-        return cache_root if os.path.isdir(cache_root) else None
+            last_exc = exc
+            if attempt < max(2, len(ordered)) - 1:
+                time.sleep(1.0)
+                continue
+    raise RuntimeError(f'Pixora AI gagal: {last_exc}')
 
+
+def _render_3shot_grid_via_pixora_ai(image_paths, style, output_paths, ai_model_key=None):
+    """Combine 3 Christmas booth shots into a single crisp 3x1 grid -> 1 fast Pixora AI call -> split back."""
+    grid_w = 1152
+    grid_h = 512
+    cols = len(image_paths)
+    pad = 8
+    tile_w = (grid_w - pad * (cols + 1)) // cols
+    tile_h = grid_h - pad * 2
+    pad_x = max(4, (grid_w - tile_w * cols) // (cols + 1))
+
+    grid_img = Image.new('RGB', (grid_w, grid_h), (255, 255, 255))
+    boxes = []
+    for idx, img_path in enumerate(image_paths):
+        x0 = pad_x + idx * (tile_w + pad_x)
+        y0 = pad
+        with Image.open(img_path) as src:
+            tile = _cover_image(ImageOps.exif_transpose(src), (tile_w, tile_h))
+        grid_img.paste(tile, (x0, y0))
+        boxes.append((x0, y0, x0 + tile_w, y0 + tile_h))
+
+    prompt = (
+        f'Transform this 3-panel Christmas photobooth collage into a vibrant {style["prompt_desc"]} '
+        f'while strictly preserving every person, exact face, expression, glasses, pose, and white panel divider '
+        f'across all {cols} panels. Keep every facial feature sharp, clear, and recognizable with joyful holiday colors.'
+    )
+    rendered_bytes = _call_pixora_image_api(
+        prompt, _encode_pil_data_url(grid_img), grid_w, grid_h, ai_model_key=ai_model_key
+    )
+    with Image.open(BytesIO(rendered_bytes)) as rendered:
+        rendered_rgb = rendered.convert('RGB')
+        if rendered_rgb.size != (grid_w, grid_h):
+            rendered_rgb = rendered_rgb.resize((grid_w, grid_h), resample=LANCZOS)
+
+    inset = 4
+    for (x0, y0, x1, y1), out_path in zip(boxes, output_paths):
+        crop = rendered_rgb.crop((x0 + inset, y0 + inset, max(x0 + inset + 1, x1 - inset), max(y0 + inset + 1, y1 - inset)))
+        crop = crop.filter(ImageFilter.UnsharpMask(radius=1.1, percent=115, threshold=3))
+        crop.save(out_path, format='JPEG', quality=94, optimize=True)
+
+
+# -----------------------------------------------------------------------------
+# Frame Discovery & Slot Detection
+# -----------------------------------------------------------------------------
 
 def _pretty_frame_label(filename, fallback_idx):
     stem = os.path.splitext(filename)[0]
@@ -274,47 +563,48 @@ def _pretty_frame_label(filename, fallback_idx):
 
 
 def _list_frames():
-    """Return list of available Christmas photostrip frames (local + optional Drive sync)."""
     frames = []
-    search_roots = []
-    synced = _sync_gdrive_frames()
-    if synced and os.path.isdir(synced):
-        search_roots.append(synced)
-    if os.path.isdir(FRAME_DIR):
-        search_roots.append(FRAME_DIR)
-
-    seen_ids = set()
+    if not os.path.isdir(FRAME_DIR):
+        return frames
     idx = 1
-    for base_dir in search_roots:
-        for entry in sorted(os.listdir(base_dir)):
-            full = os.path.join(base_dir, entry)
-            if os.path.isdir(full):
-                for fname in sorted(os.listdir(full)):
-                    ext = os.path.splitext(fname)[1].lower()
-                    if ext not in ALLOWED_EXTENSIONS:
-                        continue
-                    rel = f'{entry}/{fname}'
-                    if rel in seen_ids:
-                        continue
-                    seen_ids.add(rel)
-                    frames.append({
-                        'id': rel,
-                        'label': _pretty_frame_label(fname, idx),
-                        'category': entry,
-                        'url': f'/frames/{rel}',
-                    })
-                    idx += 1
-            elif os.path.isfile(full) and os.path.splitext(entry)[1].lower() in ALLOWED_EXTENSIONS:
-                if entry in seen_ids:
-                    continue
-                seen_ids.add(entry)
-                frames.append({
-                    'id': entry,
-                    'label': _pretty_frame_label(entry, idx),
-                    'category': 'Natal',
-                    'url': f'/frames/{entry}',
-                })
-                idx += 1
+    candidates = []
+    for entry in sorted(os.listdir(FRAME_DIR)):
+        full = os.path.join(FRAME_DIR, entry)
+        if os.path.isdir(full):
+            for fname in sorted(os.listdir(full)):
+                if os.path.splitext(fname)[1].lower() in ALLOWED_EXTENSIONS:
+                    candidates.append((f'{entry}/{fname}', fname, entry))
+        elif os.path.isfile(full) and os.path.splitext(entry)[1].lower() in ALLOWED_EXTENSIONS:
+            candidates.append((entry, entry, 'Natal'))
+
+    for rel, fname, cat in candidates:
+        meta = {
+            'id': rel,
+            'label': _pretty_frame_label(fname, idx),
+            'category': cat,
+            'url': f'/frames/{rel}',
+            'width': 900,
+            'height': 2400,
+            'slots': [],
+        }
+        try:
+            source_frame, slots, _ = _get_frame_template(rel)
+            fw, fh = source_frame.size
+            meta['width'] = fw
+            meta['height'] = fh
+            meta['slots'] = [
+                {
+                    'leftPct': round(left / fw * 100, 3),
+                    'topPct': round(top / fh * 100, 3),
+                    'widthPct': round((right - left) / fw * 100, 3),
+                    'heightPct': round((bottom - top) / fh * 100, 3),
+                }
+                for left, top, right, bottom in slots
+            ]
+        except Exception as exc:
+            print(f'[Frame Meta] Gagal membaca slot {rel}: {exc}')
+        frames.append(meta)
+        idx += 1
     return frames
 
 
@@ -322,36 +612,72 @@ def _find_frame_file(rel_path):
     norm = (rel_path or '').replace('\\', '/').lstrip('/')
     if not norm:
         return None
-    for base_dir in (_frame_cache_dir(), FRAME_DIR):
-        if not base_dir or not os.path.isdir(base_dir):
-            continue
-        candidate = os.path.abspath(os.path.join(base_dir, norm))
-        if candidate.startswith(os.path.abspath(base_dir) + os.sep) and os.path.isfile(candidate):
-            return candidate
+    candidate = os.path.abspath(os.path.join(FRAME_DIR, norm))
+    if candidate.startswith(os.path.abspath(FRAME_DIR) + os.sep) and os.path.isfile(candidate):
+        return candidate
     return None
 
 
-def _extract_three_slots_from_mask(mask, width, min_row_cov=0.25, min_slot_h=120):
-    hit_rows = np.flatnonzero(mask.sum(axis=1) > width * min_row_cov)
-    row_groups = []
-    for y in hit_rows.tolist():
-        if not row_groups or y > row_groups[-1][-1] + 1:
-            row_groups.append([y])
-        else:
-            row_groups[-1].append(y)
-    big_groups = [g for g in row_groups if (g[-1] - g[0] + 1) >= min_slot_h]
-    slots = []
-    for rows in big_groups:
-        y0, y1 = rows[0], rows[-1] + 1
-        col_cov = mask[y0:y1, :].sum(axis=0) > (y1 - y0) * 0.45
-        xs = np.flatnonzero(col_cov)
-        if xs.size:
-            slots.append((int(xs[0]), int(y0), int(xs[-1]) + 1, int(y1)))
-    return slots
+def _extract_three_slots_from_mask(mask, width, min_area_ratio=0.04):
+    """2D connected-component bounding box detector supporting vertical strips, side-by-side, and asymmetric collages."""
+    height, full_w = mask.shape[:2]
+    # Downsample by 4x for ultra-fast connected-component labeling in pure Python/NumPy
+    step = 4
+    small = mask[::step, ::step]
+    sh, sw = small.shape
+    visited = np.zeros((sh, sw), dtype=np.bool_)
+    boxes = []
+    min_small_pixels = max(60, int(sh * sw * min_area_ratio))
+
+    ys_all, xs_all = np.nonzero(small)
+    for sy, sx in zip(ys_all.tolist(), xs_all.tolist()):
+        if visited[sy, sx]:
+            continue
+        # Iterative flood fill
+        stack = [(sy, sx)]
+        visited[sy, sx] = True
+        min_x = max_x = sx
+        min_y = max_y = sy
+        count = 0
+        while stack:
+            cy, cx = stack.pop()
+            count += 1
+            if cx < min_x:
+                min_x = cx
+            if cx > max_x:
+                max_x = cx
+            if cy < min_y:
+                min_y = cy
+            if cy > max_y:
+                max_y = cy
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < sh and 0 <= nx < sw and small[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    stack.append((ny, nx))
+        if count >= min_small_pixels:
+            x0 = max(0, min_x * step)
+            y0 = max(0, min_y * step)
+            x1 = min(full_w, (max_x + 1) * step)
+            y1 = min(height, (max_y + 1) * step)
+            # Refine exact bounds on full-res mask
+            sub = mask[y0:y1, x0:x1]
+            sub_ys, sub_xs = np.nonzero(sub)
+            if sub_ys.size:
+                rx0 = x0 + int(sub_xs.min())
+                ry0 = y0 + int(sub_ys.min())
+                rx1 = x0 + int(sub_xs.max()) + 1
+                ry1 = y0 + int(sub_ys.max()) + 1
+                boxes.append((rx0, ry0, rx1, ry1))
+
+    # Keep top 3 largest boxes if tiny stray transparent pixels existed, then sort in natural reading order (top -> left)
+    if len(boxes) > 3:
+        boxes.sort(key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
+        boxes = boxes[:3]
+    boxes.sort(key=lambda b: (b[1] // max(1, height // 12), b[0]))
+    return boxes
 
 
 def _detect_frame_slots_and_masks(frame_image):
-    """Detect 3 photo placeholder slots (transparent PNG, green-screen, or white-box)."""
     rgba = frame_image.convert('RGBA')
     rgba_arr = np.asarray(rgba, dtype=np.float64)
     rgb = rgba_arr[:, :, :3]
@@ -359,12 +685,12 @@ def _detect_frame_slots_and_masks(frame_image):
     _, width = rgb.shape[:2]
 
     candidates = [
-        (alpha < 128, 0.25, 100),
-        ((rgb[:, :, 1] > 140) & (rgb[:, :, 1] > rgb[:, :, 0] * 1.35) & (rgb[:, :, 1] > rgb[:, :, 2] * 1.2), 0.25, 100),
-        ((rgb[:, :, 0] > 225) & (rgb[:, :, 1] > 225) & (rgb[:, :, 2] > 225), 0.45, 150),
+        (alpha < 128, 0.04),
+        ((rgb[:, :, 1] > 140) & (rgb[:, :, 1] > rgb[:, :, 0] * 1.35) & (rgb[:, :, 1] > rgb[:, :, 2] * 1.2), 0.04),
+        ((rgb[:, :, 0] > 235) & (rgb[:, :, 1] > 235) & (rgb[:, :, 2] > 235), 0.05),
     ]
-    for mask, min_cov, min_h in candidates:
-        slots = _extract_three_slots_from_mask(mask, width, min_row_cov=min_cov, min_slot_h=min_h)
+    for mask, min_area in candidates:
+        slots = _extract_three_slots_from_mask(mask, width, min_area_ratio=min_area)
         if len(slots) == 3:
             slot_masks = [
                 Image.fromarray((mask[top:bottom, left:right] * 255).astype(np.uint8), mode='L')
@@ -381,7 +707,7 @@ def _get_frame_template(frame_rel_path=None):
         if available:
             frame_path = _find_frame_file(available[0]['id'])
     if not frame_path:
-        raise RuntimeError('Tidak ada template frame Natal ditemukan di folder frame/.')
+        raise RuntimeError('Template frame Natal tidak ditemukan di folder frame/.')
 
     with FRAME_TEMPLATE_LOCK:
         cached = FRAME_TEMPLATE_CACHE.get(frame_path)
@@ -395,7 +721,7 @@ def _get_frame_template(frame_rel_path=None):
 
 
 # -----------------------------------------------------------------------------
-# Christmas Image Filters & Snow/Bokeh Effects
+# Instant Christmas Filters & Snow/Bokeh Overlays
 # -----------------------------------------------------------------------------
 
 def _cover_image(image, size):
@@ -403,27 +729,23 @@ def _cover_image(image, size):
 
 
 def _add_snow_overlay(image, seed=2026, density=42, frost_vignette=False):
-    """Overlay soft falling snowflakes and optional frosty edge glow onto a photo."""
     base = image.convert('RGBA')
     W, H = base.size
     overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     rng = random.Random(seed)
 
-    # Soft distant snowflakes (blurred layer)
     soft_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(soft_layer)
     for _ in range(density):
         x = rng.randint(0, W)
         y = rng.randint(0, H)
         r = rng.uniform(max(1.5, W * 0.0022), max(5.0, W * 0.0085))
-        alpha = rng.randint(95, 225)
-        sdraw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, alpha))
+        sdraw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, rng.randint(95, 225)))
     soft_layer = soft_layer.filter(ImageFilter.GaussianBlur(radius=1.4))
 
-    # Crisp foreground mini snowflakes near edges/corners so faces stay crystal clear
     for _ in range(max(10, density // 3)):
-        if rng.random() < 0.7:
+        if rng.random() < 0.72:
             x = rng.choice([rng.randint(8, int(W * 0.24)), rng.randint(int(W * 0.76), W - 8)])
         else:
             x = rng.randint(12, W - 12)
@@ -436,7 +758,6 @@ def _add_snow_overlay(image, seed=2026, density=42, frost_vignette=False):
                       fill=(255, 255, 255, alpha), width=max(1, int(W / 600)))
 
     if frost_vignette:
-        # Subtle icy white border glow
         yy, xx = np.mgrid[0:H, 0:W]
         nx = (xx - W / 2) / (W / 2)
         ny = (yy - H / 2) / (H / 2)
@@ -455,7 +776,6 @@ def _add_snow_overlay(image, seed=2026, density=42, frost_vignette=False):
 
 
 def _add_bokeh_overlay(image, seed=1225, palette=None, count=18):
-    """Add soft Christmas fairy-light bokeh orbs around edges."""
     if palette is None:
         palette = [(254, 240, 138), (255, 228, 230), (251, 146, 60), (255, 255, 255)]
     base = image.convert('RGBA')
@@ -464,7 +784,6 @@ def _add_bokeh_overlay(image, seed=1225, palette=None, count=18):
     draw = ImageDraw.Draw(bokeh)
     rng = random.Random(seed)
     for _ in range(count):
-        # Concentrate around perimeter so subjects in center stay crisp
         side = rng.choice(['top', 'bottom', 'left', 'right'])
         if side == 'top':
             x, y = rng.randint(0, W), rng.randint(0, int(H * 0.24))
@@ -491,15 +810,13 @@ def _apply_vignette(arr, strength=0.22):
     return np.clip(arr * factor, 0, 255)
 
 
-def _apply_christmas_style(image_path, style_id, output_path, seed=1):
-    """Apply instant, high-quality Christmas color grading + snow/bokeh overlays."""
+def _apply_christmas_filter(image_path, style_id, output_path, seed=1):
     with Image.open(image_path) as raw:
         img = ImageOps.exif_transpose(raw).convert('RGB')
 
     arr = np.asarray(img, dtype=np.float32)
 
     if style_id == 'classic_noel':
-        # Rich festive red warmth + crisp contrast + subtle holiday bokeh
         arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.08 + 5, 0, 255)
         arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.01, 0, 255)
         arr[:, :, 2] = np.clip(arr[:, :, 2] * 0.94, 0, 255)
@@ -511,7 +828,6 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
                                     palette=[(254, 240, 138), (248, 113, 113), (255, 255, 255)], count=16)
 
     elif style_id == 'snowy_wonderland':
-        # Cool crisp winter tone + falling snow + icy frost border
         arr[:, :, 0] = np.clip(arr[:, :, 0] * 0.96 + 4, 0, 255)
         arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.01 + 5, 0, 255)
         arr[:, :, 2] = np.clip(arr[:, :, 2] * 1.09 + 8, 0, 255)
@@ -521,7 +837,6 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
         styled = _add_snow_overlay(styled, seed=200 + seed, density=52, frost_vignette=True)
 
     elif style_id == 'cozy_fireplace':
-        # Golden candlelight warmth + cozy vignette + warm bokeh
         arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.12 + 8, 0, 255)
         arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.03 + 3, 0, 255)
         arr[:, :, 2] = np.clip(arr[:, :, 2] * 0.86, 0, 255)
@@ -532,7 +847,6 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
                                     palette=[(253, 186, 116), (254, 240, 138), (251, 146, 60)], count=20)
 
     elif style_id == 'candy_cane_pop':
-        # Crisp bright holiday pop with vivid crimson & clean snowy whites
         arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.06 + 4, 0, 255)
         arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.02 + 2, 0, 255)
         arr[:, :, 2] = np.clip(arr[:, :, 2] * 1.03 + 3, 0, 255)
@@ -542,7 +856,6 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
         styled = _add_snow_overlay(styled, seed=400 + seed, density=24, frost_vignette=False)
 
     elif style_id == 'pine_evergreen':
-        # Deep evergreen shadows + warm skin highlights
         luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
         shadow_w = np.clip((120.0 - luma) / 120.0, 0.0, 1.0)
         arr[:, :, 0] = np.clip(arr[:, :, 0] - shadow_w * 10 + 4, 0, 255)
@@ -554,21 +867,8 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
         styled = _add_bokeh_overlay(styled, seed=500 + seed,
                                     palette=[(254, 240, 138), (134, 239, 172), (248, 113, 113)], count=14)
 
-    elif style_id == 'vintage_christmas':
-        # Warm nostalgic film grade + lifted shadows + subtle film grain
-        arr = arr * 0.90 + 18.0
-        arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.06, 0, 255)
-        arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.01, 0, 255)
-        arr[:, :, 2] = np.clip(arr[:, :, 2] * 0.90, 0, 255)
-        rng = np.random.default_rng(600 + seed)
-        grain = rng.normal(0, 5.5, arr.shape)
-        arr = np.clip(arr + grain, 0, 255)
-        arr = _apply_vignette(arr, 0.22)
-        styled = Image.fromarray(arr.astype(np.uint8), mode='RGB')
-        styled = ImageEnhance.Color(styled).enhance(0.92)
-
-    elif style_id == 'golden_eve':
-        # Champagne gold holiday glow + starlight bokeh
+    else:
+        # golden_eve
         arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.09 + 7, 0, 255)
         arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.06 + 5, 0, 255)
         arr[:, :, 2] = np.clip(arr[:, :, 2] * 0.91, 0, 255)
@@ -577,30 +877,19 @@ def _apply_christmas_style(image_path, style_id, output_path, seed=1):
         styled = _add_bokeh_overlay(styled, seed=700 + seed,
                                     palette=[(254, 249, 195), (253, 224, 71), (255, 255, 255)], count=24)
 
-    else:
-        # natural_snow: Crisp natural photo + delicate snowfall
-        styled = ImageEnhance.Contrast(img).enhance(1.03)
-        styled = ImageEnhance.Color(styled).enhance(1.04)
-        styled = _add_snow_overlay(styled, seed=800 + seed, density=36, frost_vignette=False)
-
     styled = styled.filter(ImageFilter.UnsharpMask(radius=1.0, percent=110, threshold=3))
     styled.save(output_path, format='JPEG', quality=94, optimize=True)
     return output_path
 
 
 def _make_story_1080x1920(frame_img):
-    """Create a festive 1080x1920 vertical Story card with blurred red/gold backdrop."""
     W, H = 1080, 1920
     bg = ImageOps.fit(frame_img.convert('RGB'), (W, H), method=LANCZOS)
     bg = bg.filter(ImageFilter.GaussianBlur(radius=34))
-    # Tint subtly warm festive crimson
     tint = Image.new('RGB', (W, H), (127, 22, 28))
     canvas = Image.blend(bg, tint, 0.42).convert('RGBA')
-
-    # Add soft falling snow on Story backdrop
     canvas = _add_snow_overlay(canvas.convert('RGB'), seed=2026, density=60).convert('RGBA')
 
-    # Fit photostrip nicely with shadow
     target_h = int(H * 0.86)
     ratio = target_h / frame_img.height
     target_w = int(frame_img.width * ratio)
@@ -612,7 +901,6 @@ def _make_story_1080x1920(frame_img):
     x = (W - target_w) // 2
     y = (H - target_h) // 2
 
-    # Drop shadow
     shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(shadow)
     sdraw.rounded_rectangle([x - 6, y + 10, x + target_w + 6, y + target_h + 18], radius=16, fill=(40, 5, 10, 145))
@@ -622,86 +910,45 @@ def _make_story_1080x1920(frame_img):
     return canvas.convert('RGB')
 
 
-def _pick_music_path():
-    if os.path.isdir(MUSIC_DIR):
-        tracks = []
-        for folder, _, filenames in os.walk(MUSIC_DIR):
-            for name in filenames:
-                if name.lower().endswith(AUDIO_EXTENSIONS):
-                    tracks.append(os.path.join(folder, name))
-        if tracks:
-            return random.choice(tracks)
-    return None
-
-
-def _make_music_video(job_path, gif_path):
-    if os.environ.get('MUSIC_VIDEO_ENABLED', 'true').strip().lower() not in ('1', 'true', 'yes'):
-        return None
-    music_path = _pick_music_path()
-    if not music_path:
-        return None
-    try:
-        import imageio_ffmpeg
-    except ImportError:
-        return None
-
-    mp4_path = os.path.join(job_path, 'christmas-video.mp4')
-    command = [
-        imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error',
-        '-ignore_loop', '0', '-i', gif_path,
-        '-stream_loop', '-1', '-i', music_path,
-        '-t', '15', '-map', '0:v:0', '-map', '1:a:0',
-        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '24',
-        '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
-        '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', mp4_path,
-    ]
-    try:
-        subprocess.run(command, check=True, capture_output=True, text=True)
-        return mp4_path
-    except Exception:
-        return None
-
-
-def _make_outputs(job_path, original_paths, styled_paths, selected_indices, guest_name, frame_rel_path=None):
-    # 1. Animated Snow GIF (cycles through all 5 styled shots with shifting snowflakes)
+def _make_outputs(job_path, original_paths, styled_paths, frame_rel_path=None):
+    # 1. Animated Snow GIF (if AI mode ran, alternates before/after; otherwise cycles all 3 shots smoothly!)
     gif_frames = []
-    for idx, st_path in enumerate(styled_paths):
-        with Image.open(st_path) as im:
-            frame_rgb = _cover_image(im, (720, 540))
-        # Subtle animated snow shift per GIF frame
-        frame_snow = _add_snow_overlay(frame_rgb, seed=900 + idx * 17, density=26, frost_vignette=False)
-        gif_frames.append(frame_snow.convert('P', palette=Image.ADAPTIVE, colors=256))
+    for idx, (orig_p, st_p) in enumerate(zip(original_paths, styled_paths)):
+        with Image.open(st_p) as im:
+            rgb = _cover_image(im, (720, 540))
+        # Two snow animation ticks per shot for smooth falling-snow feel
+        for tick in range(2):
+            snowy = _add_snow_overlay(rgb, seed=900 + idx * 31 + tick * 13, density=28)
+            gif_frames.append(snowy.convert('P', palette=Image.ADAPTIVE, colors=256))
 
     gif_path = os.path.join(job_path, 'christmas-loop.gif')
     gif_frames[0].save(
         gif_path,
         save_all=True,
         append_images=gif_frames[1:],
-        duration=580,
+        duration=460,
         loop=0,
         optimize=True,
     )
 
-    mp4_path = _make_music_video(job_path, gif_path)
-
-    # 2. Christmas Photostrip Frame (3 selected photos)
+    # 2. Christmas Photostrip Frame (3 shots directly in order 0, 1, 2)
     source_frame_rgba, slots, slot_masks = _get_frame_template(frame_rel_path=frame_rel_path)
 
     def _compose_strip(photo_list):
-        base = Image.new('RGB', source_frame_rgba.size, (255, 255, 255))
-        # Paste photos into slots first, then alpha-composite frame over top for clean anti-aliased edges
-        for photo_index, (left, top, right, bottom), mask_img in zip(selected_indices, slots, slot_masks):
-            with Image.open(photo_list[photo_index]) as p_im:
-                fitted = _cover_image(p_im, (right - left, bottom - top))
-            base.paste(fitted, (left, top), mask_img)
         if source_frame_rgba.getextrema()[3][0] < 255:
-            out = Image.alpha_composite(base.convert('RGBA'), source_frame_rgba).convert('RGB')
-        else:
-            out = source_frame_rgba.convert('RGB').copy()
-            for photo_index, (left, top, right, bottom), mask_img in zip(selected_indices, slots, slot_masks):
-                with Image.open(photo_list[photo_index]) as p_im:
+            base = Image.new('RGB', source_frame_rgba.size, (255, 255, 255))
+            # Fill each detected bounding box cleanly, then alpha-composite the PNG frame over top
+            # so overlapping washi tape, string lights, or borders sit crisply above the photos!
+            for photo_path, (left, top, right, bottom) in zip(photo_list, slots):
+                with Image.open(photo_path) as p_im:
                     fitted = _cover_image(p_im, (right - left, bottom - top))
-                out.paste(fitted, (left, top), mask_img)
+                base.paste(fitted, (left, top))
+            return Image.alpha_composite(base.convert('RGBA'), source_frame_rgba).convert('RGB')
+        out = source_frame_rgba.convert('RGB').copy()
+        for photo_path, (left, top, right, bottom), mask_img in zip(photo_list, slots, slot_masks):
+            with Image.open(photo_path) as p_im:
+                fitted = _cover_image(p_im, (right - left, bottom - top))
+            out.paste(fitted, (left, top), mask_img)
         return out
 
     frame_styled = _compose_strip(styled_paths)
@@ -724,16 +971,13 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
         zipf.write(jpg_orig_path, arcname='christmas-frame-original.jpg')
         zipf.write(story_path, arcname='christmas-story-1080x1920.jpg')
         zipf.write(gif_path, arcname='christmas-loop.gif')
-        if mp4_path and os.path.isfile(mp4_path):
-            zipf.write(mp4_path, arcname='christmas-video.mp4')
         for idx, orig_p in enumerate(original_paths):
             ext = os.path.splitext(orig_p)[1] or '.jpg'
             zipf.write(orig_p, arcname=f'foto_asli_{idx + 1:02d}{ext}')
         for idx, st_p in enumerate(styled_paths):
-            in_frame = 'terpilih' if idx in selected_indices else 'ekstra'
-            zipf.write(st_p, arcname=f'foto_natal_{idx + 1:02d}_{in_frame}.jpg')
+            zipf.write(st_p, arcname=f'foto_natal_{idx + 1:02d}.jpg')
 
-    return gif_path, mp4_path, jpg_frame_path, story_path, zip_path
+    return gif_path, jpg_frame_path, story_path, zip_path
 
 
 def _update_progress(job_id, phase, pct):
@@ -742,24 +986,38 @@ def _update_progress(job_id, phase, pct):
             JOBS[job_id].update(progress=int(min(99, max(0, pct))), phase=phase)
 
 
-def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, frame_rel_path=None):
+def run_job(job_id, image_paths, style, guest_name, guest_email=None, frame_rel_path=None,
+            render_mode='filter', ai_model_key=None):
     _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
 
     try:
-        styled_paths = []
-        total = len(image_paths)
-        for idx, image_path in enumerate(image_paths):
-            _update_progress(job_id, f'Memberi sentuhan Natal pada foto {idx + 1} dari {total}...', 12 + int(56 * idx / total))
-            out_path = os.path.join(processed_dir, f'christmas_{idx + 1:02d}.jpg')
-            _apply_christmas_style(image_path, style['id'], out_path, seed=idx + 1)
-            styled_paths.append(out_path)
+        styled_paths = [os.path.join(processed_dir, f'christmas_{i + 1:02d}.jpg') for i in range(len(image_paths))]
+        used_engine = 'filter'
+        ai_fallback_note = ''
 
-        _update_progress(job_id, 'Menyusun Photostrip Natal, GIF salju & Story...', 78)
-        gif_path, mp4_path, jpg_frame_path, story_path, zip_path = _make_outputs(
-            job_path, image_paths, styled_paths, selected_indices, guest_name, frame_rel_path=frame_rel_path
+        if render_mode == 'ai':
+            _update_progress(job_id, 'Mengirim 3 foto ke Pixora AI Natal...', 22)
+            try:
+                _render_3shot_grid_via_pixora_ai(image_paths, style, styled_paths, ai_model_key=ai_model_key)
+                used_engine = 'ai'
+                _update_progress(job_id, 'Pixora AI selesai melukis tema Natal!', 74)
+            except Exception as ai_exc:
+                ai_fallback_note = f'Pixora AI sedang sibuk ({str(ai_exc)[:90]}), beralih ke Filter Natal Instan.'
+                print(f'[Pixora AI Fallback] {ai_exc}')
+                for idx, image_path in enumerate(image_paths):
+                    _update_progress(job_id, f'Menerapkan Filter Natal Instan ({idx + 1}/3)...', 35 + idx * 14)
+                    _apply_christmas_filter(image_path, style['id'], styled_paths[idx], seed=idx + 1)
+        else:
+            for idx, image_path in enumerate(image_paths):
+                _update_progress(job_id, f'Meracik nuansa Natal foto {idx + 1} dari 3...', 18 + idx * 18)
+                _apply_christmas_filter(image_path, style['id'], styled_paths[idx], seed=idx + 1)
+
+        _update_progress(job_id, 'Menyusun Photostrip Natal, GIF Salju & Story...', 78)
+        gif_path, jpg_frame_path, story_path, zip_path = _make_outputs(
+            job_path, image_paths, styled_paths, frame_rel_path=frame_rel_path
         )
 
         done_payload = {
@@ -771,16 +1029,16 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
             'guest_name': guest_name,
             'guest_email': guest_email or '',
             'style': style['name'],
+            'engine_used': used_engine,
+            'ai_fallback_note': ai_fallback_note,
             'progress': 100,
             'phase': 'Selesai! Selamat Natal!',
         }
-        if mp4_path and os.path.isfile(mp4_path):
-            done_payload['mp4'] = 'christmas-video.mp4'
 
-        # Auto-upload to Google Drive when configured (just like Pixora!)
+        # Auto-upload via Pixora Google Drive API (GAS Webhook / OAuth)
         drive_cfg = gdrive_uploader.get_drive_status()
         if drive_cfg.get('configured'):
-            _update_progress(job_id, 'Mengunggah ke Google Drive & membuat QR Code...', 92)
+            _update_progress(job_id, 'Mengunggah ke Google Drive & membuat QR Code...', 90)
             drive_res = gdrive_uploader.upload_job_to_drive(
                 job_id, job_path, guest_name, guest_email=guest_email
             )
@@ -811,26 +1069,23 @@ def index():
         styles=STYLES,
         frames=_list_frames(),
         drive_status=gdrive_uploader.get_drive_status(),
+        ai_status=_get_pixora_ai_status(),
     )
 
 
 @app.get('/share/<job_id>')
 def share_page(job_id):
-    """Mobile-friendly Christmas download page for local/LAN QR fallback."""
     job_path = os.path.join(JOB_DIR, job_id)
     if not os.path.isdir(job_path):
         return 'Sesi foto tidak ditemukan atau sudah berakhir.', 404
     with JOBS_LOCK:
         job = dict(JOBS.get(job_id) or {})
-    guest_name = job.get('guest_name', 'Tamu Natal')
-    style_name = job.get('style', 'Classic Noel')
-    has_mp4 = os.path.isfile(os.path.join(job_path, 'christmas-video.mp4'))
     return render_template(
         'share.html',
         job_id=job_id,
-        guest_name=guest_name,
-        style_name=style_name,
-        has_mp4=has_mp4,
+        guest_name=job.get('guest_name', 'Sobat Natal'),
+        style_name=job.get('style', 'Classic Noel'),
+        has_mp4=os.path.isfile(os.path.join(job_path, 'christmas-video.mp4')),
         drive_url=job.get('drive_url', ''),
     )
 
@@ -850,36 +1105,34 @@ def frame_image(filename):
 
 @app.get('/api/health')
 def health():
+    _load_runtime_config()
     return jsonify(
         ok=True,
         app='ChristmasPhotobooth',
         frames_count=len(_list_frames()),
         styles_count=len(STYLES),
         drive=gdrive_uploader.get_drive_status(),
+        pixora_ai=_get_pixora_ai_status(),
     )
 
 
 @app.post('/api/captures')
 def create_capture():
+    """Accept 3 direct shots from our custom Christmas Mirror Booth mechanic."""
     _load_runtime_config()
     images = request.files.getlist('photos')
     style_id = (request.form.get('style') or 'classic_noel').strip()
     frame_rel_path = (request.form.get('frame') or '').strip() or None
-    selected_value = request.form.get('selected', '')
-    guest_name = ' '.join(request.form.get('guest_name', '').split())[:32] or 'Tamu Natal'
+    render_mode = (request.form.get('render_mode') or 'filter').strip().lower()
+    if render_mode not in ('filter', 'ai'):
+        render_mode = 'filter'
+    ai_model_key = (request.form.get('ai_model') or '').strip().lower() or None
+    guest_name = ' '.join(request.form.get('guest_name', '').split())[:32] or 'Sobat Natal'
     guest_email = request.form.get('guest_email', '').strip()[:96]
 
     style = next((item for item in STYLES if item['id'] == style_id), STYLES[0])
-    if len(images) != 5 or any(not image.filename for image in images):
-        return jsonify(error='Sesi harus berisi tepat 5 foto.'), 400
-
-    try:
-        selected_indices = [int(v) for v in selected_value.split(',') if v.strip() != '']
-    except ValueError:
-        selected_indices = []
-    if len(selected_indices) != 3 or len(set(selected_indices)) != 3 or any(
-            idx < 0 or idx >= 5 for idx in selected_indices):
-        return jsonify(error='Pilih tepat 3 foto untuk frame Natal.'), 400
+    if len(images) != 3 or any(not image.filename for image in images):
+        return jsonify(error='Sesi membutuhkan tepat 3 foto untuk photostrip Natal.'), 400
 
     job_id = uuid.uuid4().hex
     job_path = os.path.join(JOB_DIR, job_id)
@@ -899,13 +1152,14 @@ def create_capture():
             'style': style['name'],
             'guest_name': guest_name,
             'guest_email': guest_email,
-            'progress': 5,
+            'render_mode': render_mode,
+            'progress': 6,
             'phase': 'Menyiapkan foto Natal...',
         }
 
     if os.environ.get('VERCEL'):
-        run_job(job_id, image_paths, selected_indices, style, guest_name,
-                guest_email=guest_email, frame_rel_path=frame_rel_path)
+        run_job(job_id, image_paths, style, guest_name, guest_email=guest_email,
+                frame_rel_path=frame_rel_path, render_mode=render_mode, ai_model_key=ai_model_key)
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -920,6 +1174,8 @@ def create_capture():
             job_id=job_id,
             status='done',
             style=job.get('style', style['name']),
+            engine_used=job.get('engine_used', 'filter'),
+            ai_fallback_note=job.get('ai_fallback_note', ''),
             guest_name=guest_name,
             gif_url=gif_b64,
             frame_url=frame_b64,
@@ -933,7 +1189,7 @@ def create_capture():
 
     threading.Thread(
         target=run_job,
-        args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, frame_rel_path),
+        args=(job_id, image_paths, style, guest_name, guest_email, frame_rel_path, render_mode, ai_model_key),
         daemon=True,
     ).start()
     return jsonify(job_id=job_id), 202
@@ -951,8 +1207,6 @@ def job_status(job_id):
         response['frame_url'] = f'/results/{job_id}/{response["frame"]}'
         response['story_url'] = f'/results/{job_id}/{response["story"]}'
         response['zip_url'] = f'/results/{job_id}/{response["zip"]}'
-        if 'mp4' in response:
-            response['mp4_url'] = f'/results/{job_id}/{response["mp4"]}'
         share_url = _build_share_url(job_id)
         response['local_url'] = share_url
         if not response.get('qr_base64'):
@@ -979,7 +1233,7 @@ def upload_drive(job_id):
             return jsonify(error='Sesi photobooth tidak ditemukan.'), 404
         if job.get('status') != 'done':
             return jsonify(error='Hasil foto belum siap diunggah.'), 409
-        guest_name = job.get('guest_name', 'Tamu Natal')
+        guest_name = job.get('guest_name', 'Sobat Natal')
         guest_email = job.get('guest_email', '')
         if job.get('drive_url') and job.get('qr_base64'):
             return jsonify(
@@ -1002,7 +1256,6 @@ def upload_drive(job_id):
                 JOBS[job_id]['email_sent_to'] = result.get('email_sent_to')
         return jsonify(result), 200
 
-    # Provide local Wi-Fi QR fallback when Drive isn't configured yet
     share_url = _build_share_url(job_id)
     result['local_url'] = share_url
     result['local_qr_base64'] = gdrive_uploader.generate_qr_base64(share_url)
@@ -1057,7 +1310,7 @@ def result_image(job_id, filename):
 
 
 # -----------------------------------------------------------------------------
-# Admin Config Endpoints (PIN-protected, default 1225)
+# Admin Config Endpoints (PIN default: 1225)
 # -----------------------------------------------------------------------------
 
 def _is_admin_authorized():
@@ -1070,20 +1323,20 @@ def _is_admin_authorized():
 
 @app.get('/api/admin/config')
 def admin_get_config():
-    _load_runtime_config()
+    _load_runtime_config(force=True)
     if not _is_admin_authorized():
         return jsonify(ok=False, error='PIN Admin salah.'), 403
     return jsonify(
         ok=True,
         drive_status=gdrive_uploader.get_drive_status(),
+        ai_status=_get_pixora_ai_status(),
         config={
             'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', ''),
             'GDRIVE_FOLDER_ID': gdrive_uploader.get_parent_folder_id(),
-            'FRAME_GDRIVE_FOLDER_ID': os.environ.get('FRAME_GDRIVE_FOLDER_ID', ''),
-            'SMTP_HOST': os.environ.get('SMTP_HOST', 'smtp.gmail.com'),
-            'SMTP_PORT': os.environ.get('SMTP_PORT', '465'),
+            'BIFROST_API_URL': os.environ.get('BIFROST_API_URL', ''),
+            'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', ''),
+            'DEFAULT_AI_MODEL': os.environ.get('DEFAULT_AI_MODEL', 'qwen_bifrost'),
             'SMTP_USER': os.environ.get('SMTP_USER', ''),
-            'SMTP_PASSWORD_SET': bool(os.environ.get('SMTP_PASSWORD', '').strip()),
         },
     )
 
@@ -1095,20 +1348,27 @@ def admin_save_config():
         return jsonify(ok=False, error='PIN Admin salah.'), 403
     body = request.get_json(silent=True) or {}
     updates = {}
-    for key in ADMIN_ALLOWED_KEYS:
+    for key in _PIXORA_CONFIG_KEYS:
         if key in body:
             val = str(body[key] or '').strip()
-            if key == 'SMTP_PASSWORD' and not val:
-                continue
-            if key == 'ADMIN_PIN' and not val:
+            if key in ('SMTP_PASSWORD', 'ADMIN_PIN', 'IMAGE_API_KEY') and not val:
                 continue
             updates[key] = val
     _save_runtime_config(updates)
-    return jsonify(ok=True, drive_status=gdrive_uploader.get_drive_status())
+    return jsonify(
+        ok=True,
+        drive_status=gdrive_uploader.get_drive_status(),
+        ai_status=_get_pixora_ai_status(),
+    )
+
+
+# Sync Pixora bootstrap in background at startup so local startup is instant even if offline
+if not os.environ.get('VERCEL'):
+    threading.Thread(target=lambda: _load_runtime_config(force=True), daemon=True).start()
 
 
 if __name__ == '__main__':
     os.makedirs(JOB_DIR, exist_ok=True)
     port = int(os.environ.get('PORT', '5000'))
-    print(f'[*] Christmas Photobooth berjalan di http://127.0.0.1:{port}')
+    print(f'[*] Christmas Photobooth (Pixora API Connected) berjalan di http://127.0.0.1:{port}')
     app.run(host='0.0.0.0', port=port, debug=False, threaded=True)

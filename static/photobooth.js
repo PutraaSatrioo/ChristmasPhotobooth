@@ -1,65 +1,69 @@
 (() => {
   // ---------------------------------------------------------------------------
-  // DOM References
+  // DOM Elements
   // ---------------------------------------------------------------------------
   const snowCanvas = document.getElementById('snow-canvas');
   const video = document.getElementById('camera');
-  const welcomeCameraFrame = document.getElementById('welcome-camera-frame');
-  const welcomeCameraPlaceholder = document.getElementById('welcome-camera-placeholder');
-  const cameraFrame = document.getElementById('camera-frame');
   const cameraPlaceholder = document.getElementById('camera-placeholder');
-  const uploadPreview = document.getElementById('upload-preview');
   const cameraFlash = document.getElementById('camera-flash');
-  const countdown = document.getElementById('countdown');
-  const shotCounter = document.getElementById('shot-counter');
-  const guestGreeting = document.getElementById('guest-greeting');
-  const viewportStyleBadge = document.getElementById('viewport-style-badge');
+  const fullscreenHud = document.getElementById('fullscreen-hud');
+  const fsCountdown = document.getElementById('fs-countdown');
+  const fsShotBadge = document.getElementById('fs-shot-badge');
+  const fsPosePrompt = document.getElementById('fs-pose-prompt');
+  const liveLookText = document.getElementById('live-look-text');
   const fileInput = document.getElementById('photo-upload');
-  const processingModal = document.getElementById('processing');
+  const processingModal = document.getElementById('processing-modal');
   const toastEl = document.getElementById('toast');
+
+  const mirrorStage = document.getElementById('mirror-stage');
+  const studioStage = document.getElementById('studio-stage');
+  const resultStage = document.getElementById('result-stage');
 
   // ---------------------------------------------------------------------------
   // State
   // ---------------------------------------------------------------------------
-  const maxPhotos = 5;
-  const framePhotoCount = 3;
+  const POSE_PROMPTS = [
+    'Senyum Natal Terbaikmu!',
+    'Gaya Ceria & Peace!',
+    'Pose Bebas Paling Seru!',
+  ];
+
   let cameraStream = null;
-  let capturedPhotos = [];
-  let selectedOrder = []; // preserves 1-2-3 order for top-to-bottom strip
-  let captureSequenceActive = false;
-  let activeStyleId = 'classic_noel';
-  let activeStyleName = 'Classic Noel';
-  let activeStyleFilter = 'contrast(1.06) saturate(1.18) sepia(0.08)';
-  let selectedFrameId = (window.CHRISTMAS_FRAMES && window.CHRISTMAS_FRAMES[0]) ? window.CHRISTMAS_FRAMES[0].id : '';
-  let guestName = 'Sobat Natal';
-  let guestEmail = '';
+  let capturedShots = [null, null, null]; // exactly 3 direct slots
+  let isCapturing = false;
+  let captureAborted = false;
+
+  let activeStyleId = (window.CHRISTMAS_STYLES && window.CHRISTMAS_STYLES[0]) ? window.CHRISTMAS_STYLES[0].id : 'classic_noel';
+  let activeStyleName = (window.CHRISTMAS_STYLES && window.CHRISTMAS_STYLES[0]) ? window.CHRISTMAS_STYLES[0].name : 'Classic Noel';
+  let activeStyleFilter = (window.CHRISTMAS_STYLES && window.CHRISTMAS_STYLES[0]) ? window.CHRISTMAS_STYLES[0].css_filter : '';
+  let activeFrameId = (window.CHRISTMAS_FRAMES && window.CHRISTMAS_FRAMES[0]) ? window.CHRISTMAS_FRAMES[0].id : '';
+  let activeFrameUrl = (window.CHRISTMAS_FRAMES && window.CHRISTMAS_FRAMES[0]) ? window.CHRISTMAS_FRAMES[0].url : '';
+  let renderEngine = 'filter'; // 'filter' | 'ai'
+
   let currentJobId = null;
+  let currentResultData = null;
   let currentDriveUrl = '';
   let currentDriveQr = '';
   let currentLocalUrl = '';
   let currentLocalQr = '';
+  let activeResultTab = 'frame';
+
   let snowEnabled = true;
   let sfxEnabled = true;
   let toastTimer = null;
-  let activeInputEl = document.getElementById('guest-name');
   let adminPinCache = '';
 
   // ---------------------------------------------------------------------------
-  // Toast Utility
+  // Toast & Festive Sound Effects (Web Audio API)
   // ---------------------------------------------------------------------------
-  function notify(message, durationMs = 3200) {
+  function notify(msg, durationMs = 3000) {
     if (!toastEl) return;
-    toastEl.textContent = message;
+    toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.hidden = true;
-    }, durationMs);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, durationMs);
   }
 
-  // ---------------------------------------------------------------------------
-  // Festive Web Audio Sound Effects (No external MP3 files needed)
-  // ---------------------------------------------------------------------------
   let audioCtx = null;
   function getAudioCtx() {
     if (!sfxEnabled) return null;
@@ -73,7 +77,7 @@
     return audioCtx;
   }
 
-  function playTone(freq, duration = 0.14, type = 'sine', volume = 0.12, delay = 0) {
+  function playTone(freq, duration = 0.14, type = 'triangle', volume = 0.13, delay = 0) {
     const ctx = getAudioCtx();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
@@ -96,24 +100,23 @@
 
   function playShutterSound() {
     playTone(1320, 0.06, 'sine', 0.12, 0);
-    playTone(660, 0.08, 'triangle', 0.10, 0.04);
+    playTone(660, 0.09, 'triangle', 0.10, 0.04);
   }
 
   function playChristmasJingle() {
-    // Festive Jingle Bells motif (E-E-E, E-E-E, E-G-C-D-E)
     const notes = [
       [659.25, 0.00], [659.25, 0.14], [659.25, 0.28],
       [783.99, 0.46], [523.25, 0.60], [587.33, 0.74], [659.25, 0.88],
     ];
-    notes.forEach(([freq, t]) => playTone(freq, 0.18, 'triangle', 0.11, t));
+    notes.forEach(([f, t]) => playTone(f, 0.18, 'triangle', 0.11, t));
   }
 
   // ---------------------------------------------------------------------------
-  // Animated Falling Snow Canvas
+  // Layered Snowfall Canvas
   // ---------------------------------------------------------------------------
   const snowCtx = snowCanvas ? snowCanvas.getContext('2d') : null;
   const flakes = [];
-  const FLAKE_COUNT = 88;
+  const FLAKE_COUNT = 92;
 
   function resizeSnow() {
     if (!snowCanvas) return;
@@ -140,7 +143,7 @@
     }
   }
 
-  function drawCrystalFlake(ctx, x, y, r, angle, alpha) {
+  function drawCrystal(ctx, x, y, r, angle, alpha) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -165,7 +168,6 @@
           f.phase += f.swayFreq;
           f.x += Math.sin(f.phase) * f.swayAmp;
           f.angle += f.spin;
-
           if (f.y > snowCanvas.height + 14) {
             f.y = -12;
             f.x = Math.random() * snowCanvas.width;
@@ -174,7 +176,7 @@
           if (f.x > snowCanvas.width + 16) f.x = -16;
 
           if (f.crystal) {
-            drawCrystalFlake(snowCtx, f.x, f.y, f.r, f.angle, f.alpha);
+            drawCrystal(snowCtx, f.x, f.y, f.r, f.angle, f.alpha);
           } else {
             snowCtx.beginPath();
             snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
@@ -192,114 +194,39 @@
   window.addEventListener('resize', resizeSnow);
   requestAnimationFrame(tickSnow);
 
-  function syncSnowButtons() {
-    const label = snowEnabled ? 'SALJU: ON' : 'SALJU: OFF';
-    const b1 = document.getElementById('welcome-snow-toggle');
-    const b2 = document.getElementById('snow-toggle-btn');
-    if (b1) b1.textContent = label;
-    if (b2) b2.textContent = label;
-  }
-
-  document.getElementById('welcome-snow-toggle')?.addEventListener('click', () => {
+  document.getElementById('btn-toggle-snow')?.addEventListener('click', (e) => {
     snowEnabled = !snowEnabled;
-    syncSnowButtons();
-  });
-  document.getElementById('snow-toggle-btn')?.addEventListener('click', () => {
-    snowEnabled = !snowEnabled;
-    syncSnowButtons();
+    e.currentTarget.textContent = snowEnabled ? 'SALJU: ON' : 'SALJU: OFF';
   });
 
-  document.getElementById('sfx-toggle-btn')?.addEventListener('click', (e) => {
+  document.getElementById('btn-toggle-sfx')?.addEventListener('click', (e) => {
     sfxEnabled = !sfxEnabled;
     e.currentTarget.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
     if (sfxEnabled) playCountdownBeep(false);
   });
 
   // ---------------------------------------------------------------------------
-  // Virtual Touch Keyboard (Welcome Screen)
+  // Stage Switcher
   // ---------------------------------------------------------------------------
-  const guestNameInput = document.getElementById('guest-name');
-  const guestEmailInput = document.getElementById('guest-email');
-  let nameWasDefault = true;
-
-  [guestNameInput, guestEmailInput].forEach((inp) => {
-    if (!inp) return;
-    inp.addEventListener('focus', () => {
-      activeInputEl = inp;
-      if (inp === guestNameInput && nameWasDefault && inp.value === 'Sobat Natal') {
-        inp.select();
-      }
-    });
-    inp.addEventListener('input', () => {
-      if (inp === guestNameInput) nameWasDefault = false;
-    });
-  });
-
-  function buildVirtualKeyboard() {
-    const kb = document.getElementById('virtual-keyboard');
-    if (!kb) return;
-    const rows = [
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-      ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', '@'],
-      ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '.', '⌫'],
-      ['CLEAR', 'SPACE', '@gmail.com'],
-    ];
-    kb.replaceChildren();
-    rows.forEach((row) => {
-      const rowEl = document.createElement('div');
-      rowEl.className = 'kb-row';
-      row.forEach((key) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'kb-key';
-        if (key === 'SPACE') btn.classList.add('kb-space');
-        if (key === 'CLEAR' || key === '⌫' || key === '@gmail.com') btn.classList.add('kb-wide');
-        btn.textContent = key === 'SPACE' ? 'SPASI' : key;
-        btn.addEventListener('click', () => handleVirtualKey(key));
-        rowEl.appendChild(btn);
-      });
-      kb.appendChild(rowEl);
-    });
+  function showStage(name) {
+    mirrorStage.hidden = name !== 'mirror';
+    studioStage.hidden = name !== 'studio';
+    resultStage.hidden = name !== 'result';
+    if (name === 'mirror' && cameraStream && video.paused) {
+      video.play().catch(() => {});
+    }
   }
 
-  function handleVirtualKey(key) {
-    const target = activeInputEl || guestNameInput;
-    if (!target) return;
-    if (target === guestNameInput && nameWasDefault && target.value === 'Sobat Natal' && key !== '⌫' && key !== 'CLEAR') {
-      target.value = '';
-      nameWasDefault = false;
-    }
-    const maxLen = Number(target.getAttribute('maxlength') || 64);
-    if (key === 'CLEAR') {
-      target.value = '';
-      if (target === guestNameInput) nameWasDefault = false;
-    } else if (key === '⌫') {
-      target.value = target.value.slice(0, -1);
-      if (target === guestNameInput) nameWasDefault = false;
-    } else if (key === 'SPACE') {
-      if (target.value.length < maxLen) target.value += ' ';
-    } else {
-      const text = target === guestEmailInput ? key.toLowerCase() : key;
-      if (target.value.length + text.length <= maxLen) {
-        target.value += text;
-      }
-    }
-    target.focus();
-  }
-
-  buildVirtualKeyboard();
-
   // ---------------------------------------------------------------------------
-  // Camera Setup & Mounting
+  // Camera Initialization (Starts Immediately on Page Load!)
   // ---------------------------------------------------------------------------
   async function startCamera() {
     const retryBtn = document.getElementById('camera-retry');
     const title = document.getElementById('camera-status-title');
     const msg = document.getElementById('camera-status-message');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (title) title.textContent = 'Kamera Tidak Tersedia di Browser Ini';
-      if (msg) msg.textContent = 'Kamu tetap bisa masuk studio dan menggunakan tombol Unggah 5 Foto.';
+      if (title) title.textContent = 'Kamera Tidak Tersedia';
+      if (msg) msg.textContent = 'Klik "Unggah 3 Foto" di kanan atas untuk langsung membuat Photostrip Natal.';
       return;
     }
     try {
@@ -310,25 +237,14 @@
       video.srcObject = cameraStream;
       await video.play().catch(() => {});
       video.hidden = false;
-      if (welcomeCameraPlaceholder) welcomeCameraPlaceholder.hidden = true;
       if (cameraPlaceholder) cameraPlaceholder.hidden = true;
       if (retryBtn) retryBtn.hidden = true;
-    } catch (err) {
+      applyStyleVisuals();
+    } catch (_) {
       cameraStream = null;
-      if (title) title.textContent = 'Izin Kamera Belum Aktif';
-      if (msg) msg.textContent = 'Aktifkan izin kamera atau lanjutkan ke studio untuk mengunggah 5 foto.';
+      if (title) title.textContent = 'Izinkan Akses Kamera';
+      if (msg) msg.textContent = 'Aktifkan izin kamera untuk melihat preview langsung, atau klik "Unggah 3 Foto".';
       if (retryBtn) retryBtn.hidden = false;
-    }
-  }
-
-  function mountVideoTo(container) {
-    if (!container || !video) return;
-    if (video.parentElement !== container) {
-      container.prepend(video);
-    }
-    video.hidden = !cameraStream;
-    if (cameraStream && video.paused) {
-      video.play().catch(() => {});
     }
   }
 
@@ -336,281 +252,304 @@
   startCamera();
 
   // ---------------------------------------------------------------------------
-  // Screen Navigation (Welcome <-> Studio)
+  // Sync Style & Render Engine Across Mirror Stage and Live Strip Studio
   // ---------------------------------------------------------------------------
-  function enterStudio() {
-    const rawName = (guestNameInput?.value || '').trim();
-    guestName = rawName || 'Sobat Natal';
-    guestEmail = (guestEmailInput?.value || '').trim();
-    if (guestGreeting) guestGreeting.textContent = `Selamat Natal, ${guestName}!`;
-
-    document.getElementById('welcome-screen').hidden = true;
-    document.getElementById('photobooth-app').hidden = false;
-    document.getElementById('booth-grid').hidden = false;
-    document.getElementById('capture-picker').hidden = true;
-    document.getElementById('result-section').hidden = true;
-
-    mountVideoTo(cameraFrame);
-    applyLiveCameraFilter();
-    if (cameraPlaceholder) cameraPlaceholder.hidden = !!cameraStream;
-    playCountdownBeep(false);
-  }
-
-  document.getElementById('name-done')?.addEventListener('click', enterStudio);
-  guestNameInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') enterStudio();
-  });
-  guestEmailInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') enterStudio();
-  });
-
-  document.getElementById('btn-back-welcome')?.addEventListener('click', () => {
-    if (captureSequenceActive) return;
-    document.getElementById('photobooth-app').hidden = true;
-    document.getElementById('welcome-screen').hidden = false;
-    video.style.filter = '';
-    mountVideoTo(welcomeCameraFrame);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Christmas Style Selector + Live Camera Filter Preview
-  // ---------------------------------------------------------------------------
-  function applyLiveCameraFilter() {
+  function applyStyleVisuals() {
     if (video) video.style.filter = activeStyleFilter || '';
-    if (viewportStyleBadge) viewportStyleBadge.textContent = `GAYA: ${activeStyleName.toUpperCase()}`;
+    if (liveLookText) {
+      const modeLabel = renderEngine === 'ai' ? 'PIXORA AI' : 'FILTER CEPAT';
+      liveLookText.textContent = `${activeStyleName.toUpperCase()} · ${modeLabel} · 3 POSE`;
+    }
+    // Sync active chips on Mirror Dock
+    document.querySelectorAll('#dock-styles .look-chip').forEach((el) => {
+      el.classList.toggle('active', el.dataset.style === activeStyleId);
+    });
+    // Sync active cards in Strip Studio
+    document.querySelectorAll('#studio-style-grid .studio-style-pill').forEach((el) => {
+      el.classList.toggle('selected', el.dataset.style === activeStyleId);
+    });
+    // Live-filter the 3 slot previews on the Interactive Strip!
+    for (let i = 0; i < 3; i++) {
+      const slotImg = document.getElementById(`studio-slot-img-${i}`);
+      if (slotImg) slotImg.style.filter = activeStyleFilter || '';
+    }
   }
 
-  document.querySelectorAll('.style-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      if (captureSequenceActive) return;
-      document.querySelectorAll('.style-card').forEach((c) => {
-        c.classList.remove('selected');
-        c.setAttribute('aria-pressed', 'false');
-      });
-      card.classList.add('selected');
-      card.setAttribute('aria-pressed', 'true');
-      activeStyleId = card.dataset.style || 'classic_noel';
-      activeStyleName = card.dataset.name || 'Classic Noel';
-      activeStyleFilter = card.dataset.filter || '';
-      applyLiveCameraFilter();
-      notify(`Gaya "${activeStyleName}" dipilih! Klik Mulai Ambil 5 Foto.`);
+  function setRenderEngine(mode) {
+    renderEngine = mode === 'ai' ? 'ai' : 'filter';
+    document.querySelectorAll('#mirror-engine-toggle .seg-btn, #studio-engine-toggle .mini-eng-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.engine === renderEngine);
+    });
+    applyStyleVisuals();
+  }
+
+  document.querySelectorAll('#mirror-engine-toggle .seg-btn, #studio-engine-toggle .mini-eng-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setRenderEngine(btn.dataset.engine);
+      notify(renderEngine === 'ai'
+        ? 'Mode Pixora AI Natal aktif! Foto akan dilukis ulang bertema Natal.'
+        : 'Mode Filter Cepat Natal aktif! Hasil langsung jadi dalam 2 detik.');
     });
   });
 
+  function selectStyle(styleId, styleName, styleFilter) {
+    activeStyleId = styleId;
+    activeStyleName = styleName;
+    activeStyleFilter = styleFilter || '';
+    applyStyleVisuals();
+  }
+
+  document.querySelectorAll('#dock-styles .look-chip, #studio-style-grid .studio-style-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectStyle(btn.dataset.style, btn.dataset.name, btn.dataset.filter);
+    });
+  });
+
+  applyStyleVisuals();
+
   // ---------------------------------------------------------------------------
-  // 5-Shot Auto Burst Capture & Manual Upload Fallback
+  // True Fullscreen Capture Flow (Full 3-Shot OR Single-Slot Retake!)
   // ---------------------------------------------------------------------------
-  async function startAutoBurstCapture() {
-    if (captureSequenceActive) return;
+  async function enterBrowserFullscreen() {
+    document.body.classList.add('is-capturing-fullscreen');
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {
+      // CSS fixed 100vw x 100vh already makes it edge-to-edge fullscreen even if browser blocks API
+    }
+  }
+
+  async function exitBrowserFullscreen() {
+    document.body.classList.remove('is-capturing-fullscreen');
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
+  }
+
+  function updateFilmstripPreview(activeSlotIdx) {
+    document.querySelectorAll('#fs-filmstrip .fs-slot').forEach((slotEl) => {
+      const idx = Number(slotEl.dataset.slot);
+      const img = slotEl.querySelector('img');
+      const shot = capturedShots[idx];
+      slotEl.classList.toggle('active-shot', idx === activeSlotIdx);
+      slotEl.classList.toggle('filled', !!shot);
+      if (shot) {
+        img.src = shot.url;
+        img.hidden = false;
+      } else {
+        img.hidden = true;
+      }
+    });
+  }
+
+  function snapFrameFromVideo(slotIndex) {
+    return new Promise((resolve, reject) => {
+      const canvas = document.getElementById('capture-canvas');
+      const srcW = video.videoWidth || 1280;
+      const srcH = video.videoHeight || 720;
+      const maxW = 1440;
+      const scale = srcW > maxW ? maxW / srcW : 1;
+      canvas.width = Math.round(srcW * scale);
+      canvas.height = Math.round(srcH * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error('Gagal menangkap foto dari kamera.'));
+        resolve({
+          blob,
+          url: URL.createObjectURL(blob),
+          name: `pose_${slotIndex + 1}.jpg`,
+        });
+      }, 'image/jpeg', 0.93);
+    });
+  }
+
+  async function startFullscreenCapture(singleRetakeIndex = null) {
+    if (isCapturing) return;
     if (!cameraStream) {
-      notify('Kamera belum aktif. Silakan izinkan kamera atau klik "Unggah 5 Foto".');
+      notify('Kamera belum aktif. Izinkan kamera atau klik "Unggah 3 Foto".');
       startCamera();
       return;
     }
 
-    captureSequenceActive = true;
-    capturedPhotos.forEach((p) => URL.revokeObjectURL(p.url));
-    capturedPhotos = [];
-    selectedOrder = [];
-    shotCounter.textContent = `0 / ${maxPhotos}`;
-    uploadPreview.hidden = true;
-    video.hidden = false;
+    isCapturing = true;
+    captureAborted = false;
+    const slotsToShoot = singleRetakeIndex === null ? [0, 1, 2] : [singleRetakeIndex];
 
-    const isDesktop = window.innerWidth > 1080;
-    if (isDesktop) {
-      document.body.classList.add('desktop-capture-fullscreen');
-      await new Promise((r) => setTimeout(r, 420));
+    if (singleRetakeIndex === null) {
+      capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });
+      capturedShots = [null, null, null];
     }
 
+    showStage('mirror');
+    fullscreenHud.hidden = false;
+    await enterBrowserFullscreen();
+    await new Promise((r) => setTimeout(r, 380));
+
     try {
-      const canvas = document.getElementById('capture-canvas');
-      for (let shot = 1; shot <= maxPhotos; shot++) {
+      for (const slotIdx of slotsToShoot) {
+        if (captureAborted) break;
+        updateFilmstripPreview(slotIdx);
+        fsShotBadge.textContent = singleRetakeIndex === null
+          ? `POSE ${slotIdx + 1} / 3`
+          : `FOTO ULANG POSE ${slotIdx + 1}`;
+        fsPosePrompt.textContent = POSE_PROMPTS[slotIdx] || 'Tersenyum ke Kamera!';
+
         for (const num of ['3', '2', '1']) {
-          countdown.textContent = num;
-          countdown.hidden = false;
-          countdown.style.animation = 'none';
-          void countdown.offsetWidth;
-          countdown.style.animation = '';
+          if (captureAborted) break;
+          fsCountdown.textContent = num;
+          fsCountdown.hidden = false;
+          fsCountdown.style.animation = 'none';
+          void fsCountdown.offsetWidth;
+          fsCountdown.style.animation = '';
           playCountdownBeep(num === '1');
           await new Promise((r) => setTimeout(r, 920));
         }
-        countdown.hidden = true;
+        fsCountdown.hidden = true;
+        if (captureAborted) break;
 
-        const srcW = video.videoWidth || 1280;
-        const srcH = video.videoHeight || 720;
-        const maxW = 1440;
-        const scale = srcW > maxW ? maxW / srcW : 1;
-        canvas.width = Math.round(srcW * scale);
-        canvas.height = Math.round(srcH * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const shotObj = await snapFrameFromVideo(slotIdx);
+        if (capturedShots[slotIdx]) URL.revokeObjectURL(capturedShots[slotIdx].url);
+        capturedShots[slotIdx] = shotObj;
 
-        const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.93));
-        if (!blob) throw new Error('Gagal menangkap frame kamera.');
-
-        capturedPhotos.push({
-          blob,
-          url: URL.createObjectURL(blob),
-          name: `capture_${shot}.jpg`,
-        });
-
-        shotCounter.textContent = `${shot} / ${maxPhotos}`;
         playShutterSound();
-
         cameraFlash.classList.remove('active');
         void cameraFlash.offsetWidth;
         cameraFlash.classList.add('active');
+        updateFilmstripPreview(-1);
 
-        await new Promise((r) => setTimeout(r, 550));
+        await new Promise((r) => setTimeout(r, 620));
         cameraFlash.classList.remove('active');
       }
 
-      openPhotoPicker();
+      fullscreenHud.hidden = true;
+      await exitBrowserFullscreen();
+
+      if (!captureAborted && capturedShots.every(Boolean)) {
+        openLiveStripStudio();
+      } else if (singleRetakeIndex !== null && capturedShots.every(Boolean)) {
+        openLiveStripStudio();
+      }
     } catch (err) {
-      notify(err.message || 'Gagal mengambil 5 foto.');
+      fullscreenHud.hidden = true;
+      await exitBrowserFullscreen();
+      notify(err.message || 'Gagal mengambil foto.');
     } finally {
-      captureSequenceActive = false;
-      countdown.hidden = true;
-      document.body.classList.remove('desktop-capture-fullscreen');
+      isCapturing = false;
+      fsCountdown.hidden = true;
     }
   }
 
-  document.getElementById('btn-start-capture')?.addEventListener('click', startAutoBurstCapture);
+  document.getElementById('btn-start-shoot')?.addEventListener('click', () => startFullscreenCapture(null));
+  document.getElementById('btn-cancel-capture')?.addEventListener('click', () => {
+    captureAborted = true;
+  });
 
-  document.getElementById('btn-upload-photos')?.addEventListener('click', () => {
-    if (captureSequenceActive) return;
+  // Spacebar shortcut on mirror stage to start fullscreen shoot immediately!
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !mirrorStage.hidden && !isCapturing && document.getElementById('admin-modal').hidden) {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      e.preventDefault();
+      startFullscreenCapture(null);
+    }
+    if (e.key === 'Escape' && isCapturing) {
+      captureAborted = true;
+    }
+  });
+
+  // Upload 3 Photos Fallback
+  document.getElementById('btn-upload-3')?.addEventListener('click', () => {
+    if (isCapturing) return;
     fileInput.value = '';
     fileInput.click();
   });
 
   fileInput?.addEventListener('change', () => {
-    const files = Array.from(fileInput.files || []).slice(0, maxPhotos);
-    if (files.length !== maxPhotos) {
-      notify(`Silakan pilih tepat ${maxPhotos} foto sekaligus (terpilih: ${files.length}).`);
+    const files = Array.from(fileInput.files || []).slice(0, 3);
+    if (files.length !== 3) {
+      notify(`Pilih tepat 3 foto sekaligus untuk Photostrip Natal (terpilih: ${files.length}).`);
       return;
     }
-    capturedPhotos.forEach((p) => URL.revokeObjectURL(p.url));
-    capturedPhotos = files.map((file, idx) => ({
+    capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });
+    capturedShots = files.map((file, idx) => ({
       blob: file,
       url: URL.createObjectURL(file),
       name: file.name || `upload_${idx + 1}.jpg`,
     }));
-    selectedOrder = [];
-    shotCounter.textContent = `${maxPhotos} / ${maxPhotos}`;
-    openPhotoPicker();
+    openLiveStripStudio();
   });
 
   // ---------------------------------------------------------------------------
-  // Photo Picker (Pick 3 of 5) & Christmas Frame Selector
+  // Stage 2: Interactive Live Christmas Strip Studio (Dynamic Strip + Collage Layout!)
   // ---------------------------------------------------------------------------
-  function openPhotoPicker() {
-    document.getElementById('booth-grid').hidden = true;
-    document.getElementById('result-section').hidden = true;
-    const picker = document.getElementById('capture-picker');
-    picker.hidden = false;
-    renderCapturePicker();
-    renderFramePicker();
-    notify('Pilih 3 foto terbaikmu & pilih template frame Natal!');
-  }
-
-  function renderCapturePicker() {
-    const grid = document.getElementById('capture-grid');
-    grid.replaceChildren();
-
-    capturedPhotos.forEach((photo, idx) => {
-      const orderPos = selectedOrder.indexOf(idx);
-      const isSelected = orderPos !== -1;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'capture-choice' + (isSelected ? ' selected' : '');
-      btn.innerHTML = `
-        <img alt="Foto ${idx + 1}" src="${photo.url}">
-        <span class="capture-number">0${idx + 1}</span>
-        <span class="capture-check">${isSelected ? orderPos + 1 : '✓'}</span>
-      `;
-      btn.addEventListener('click', () => {
-        const pos = selectedOrder.indexOf(idx);
-        if (pos !== -1) {
-          selectedOrder.splice(pos, 1);
-        } else if (selectedOrder.length < framePhotoCount) {
-          selectedOrder.push(idx);
-        } else {
-          notify('Sudah memilih 3 foto! Klik salah satu foto terpilih untuk mengganti.');
-          return;
-        }
-        renderCapturePicker();
-      });
-      grid.appendChild(btn);
-    });
-
-    updatePickerStatus();
-  }
-
-  function renderFramePicker() {
-    const grid = document.getElementById('frame-picker-grid');
-    if (!grid) return;
+  function applyActiveFrameLayout() {
+    const canvasEl = document.getElementById('live-strip-canvas');
+    const overlay = document.getElementById('live-strip-frame-overlay');
     const frames = window.CHRISTMAS_FRAMES || [];
-    if (!frames.length) {
-      document.getElementById('frame-picker-section').hidden = true;
-      return;
+    const meta = frames.find((f) => f.id === activeFrameId) || frames[0];
+    if (!meta) return;
+
+    if (overlay && meta.url) overlay.src = meta.url;
+    if (canvasEl && meta.width && meta.height) {
+      canvasEl.style.aspectRatio = `${meta.width} / ${meta.height}`;
+      canvasEl.classList.toggle('is-wide-collage', (meta.width / meta.height) > 0.52);
     }
-    if (!frames.some((f) => f.id === selectedFrameId)) {
-      selectedFrameId = frames[0].id;
-    }
-    grid.replaceChildren();
-    frames.forEach((frame) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'frame-choice' + (frame.id === selectedFrameId ? ' selected' : '');
-      btn.innerHTML = `
-        <img src="${frame.url}" alt="${frame.label}" loading="lazy">
-        <span class="frame-choice-label">${frame.label}</span>
-        <span class="frame-choice-check">&#10003;</span>
-      `;
-      btn.addEventListener('click', () => {
-        selectedFrameId = frame.id;
-        grid.querySelectorAll('.frame-choice').forEach((el) => el.classList.remove('selected'));
-        btn.classList.add('selected');
+    if (Array.isArray(meta.slots) && meta.slots.length === 3) {
+      meta.slots.forEach((slot, idx) => {
+        const slotBtn = document.querySelector(`.strip-slot-btn[data-retake-slot="${idx}"]`);
+        if (!slotBtn) return;
+        slotBtn.style.left = `${slot.leftPct}%`;
+        slotBtn.style.top = `${slot.topPct}%`;
+        slotBtn.style.width = `${slot.widthPct}%`;
+        slotBtn.style.height = `${slot.heightPct}%`;
       });
-      grid.appendChild(btn);
-    });
+    }
   }
 
-  function updatePickerStatus() {
-    const count = selectedOrder.length;
-    const badge = document.getElementById('selection-count');
-    const confirmBtn = document.getElementById('confirm-selection');
-    if (badge) badge.textContent = `${count} / ${framePhotoCount} DIPILIH`;
-    if (confirmBtn) {
-      if (count === framePhotoCount) {
-        confirmBtn.disabled = false;
-        confirmBtn.innerHTML = `<span>BUAT PHOTOSTRIP NATAL (${activeStyleName.toUpperCase()})</span> <span class="btn-arrow">&rarr;</span>`;
-      } else {
-        confirmBtn.disabled = true;
-        confirmBtn.innerHTML = `<span>PILIH TEPAT 3 FOTO (${count}/3)</span> <span class="btn-arrow">&rarr;</span>`;
+  function openLiveStripStudio() {
+    for (let i = 0; i < 3; i++) {
+      const img = document.getElementById(`studio-slot-img-${i}`);
+      if (img && capturedShots[i]) {
+        img.src = capturedShots[i].url;
+        img.style.filter = activeStyleFilter || '';
       }
     }
+    applyActiveFrameLayout();
+    showStage('studio');
   }
 
-  document.getElementById('btn-retake')?.addEventListener('click', () => {
-    document.getElementById('capture-picker').hidden = true;
-    document.getElementById('booth-grid').hidden = false;
-    shotCounter.textContent = `0 / ${maxPhotos}`;
-    mountVideoTo(cameraFrame);
+  // Click any of the 3 slots on the live photostrip -> Retake just that 1 pose in Fullscreen!
+  document.querySelectorAll('.strip-slot-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slotIdx = Number(btn.dataset.retakeSlot);
+      if (Number.isInteger(slotIdx)) {
+        startFullscreenCapture(slotIdx);
+      }
+    });
   });
 
-  document.getElementById('confirm-selection')?.addEventListener('click', () => {
-    if (selectedOrder.length !== framePhotoCount) {
-      notify('Pilih tepat 3 foto terlebih dahulu.');
-      return;
-    }
-    submitCaptureJob();
+  // Live Frame Swapper
+  document.querySelectorAll('#studio-frame-grid .studio-frame-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#studio-frame-grid .studio-frame-btn').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      activeFrameId = btn.dataset.frameId || '';
+      activeFrameUrl = btn.dataset.frameUrl || '';
+      applyActiveFrameLayout();
+    });
+  });
+
+  document.getElementById('btn-studio-retake-all')?.addEventListener('click', () => {
+    showStage('mirror');
   });
 
   // ---------------------------------------------------------------------------
-  // Submit Capture Job & Poll Progress
+  // Submit Final Strip -> Pixora AI / Filter -> Pixora Google Drive QR
   // ---------------------------------------------------------------------------
   function setProcessingProgress(pct, phaseText) {
     const bar = document.getElementById('progress-bar');
@@ -621,39 +560,46 @@
     if (phaseEl && phaseText) phaseEl.textContent = phaseText;
   }
 
-  async function submitCaptureJob() {
-    document.getElementById('capture-picker').hidden = true;
-    document.getElementById('result-section').hidden = true;
-    setProcessingProgress(8, `Memproses 5 foto dengan gaya ${activeStyleName}...`);
+  document.getElementById('btn-generate-final')?.addEventListener('click', async () => {
+    if (!capturedShots.every(Boolean)) {
+      notify('Pastikan ketiga pose sudah terisi.');
+      return;
+    }
+
+    const guestName = (document.getElementById('studio-guest-name')?.value || '').trim() || 'Sobat Natal';
+    const guestEmail = (document.getElementById('studio-guest-email')?.value || '').trim();
+
+    setProcessingProgress(8, renderEngine === 'ai'
+      ? `Mengirim 3 pose ke Pixora AI (${activeStyleName})...`
+      : `Meracik Photostrip Natal (${activeStyleName})...`);
     processingModal.hidden = false;
 
     try {
       const form = new FormData();
-      capturedPhotos.forEach((photo, idx) => {
-        form.append('photos', photo.blob, photo.name || `capture_${idx + 1}.jpg`);
+      capturedShots.forEach((shot, idx) => {
+        form.append('photos', shot.blob, shot.name || `pose_${idx + 1}.jpg`);
       });
       form.append('style', activeStyleId);
-      if (selectedFrameId) form.append('frame', selectedFrameId);
-      form.append('selected', selectedOrder.join(','));
+      if (activeFrameId) form.append('frame', activeFrameId);
+      form.append('render_mode', renderEngine);
       form.append('guest_name', guestName);
       form.append('guest_email', guestEmail);
 
       const res = await fetch('/api/captures', { method: 'POST', body: form });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal memulai pemrosesan foto.');
+      if (!res.ok) throw new Error(data.error || 'Gagal memproses foto.');
 
       currentJobId = data.job_id;
       if (data.status === 'done') {
-        renderCompletedJob(data.job_id, data);
+        showCompletedResult(data.job_id, data);
       } else {
         pollJob(data.job_id);
       }
     } catch (err) {
       processingModal.hidden = true;
-      document.getElementById('capture-picker').hidden = false;
-      notify(err.message || 'Terjadi kesalahan saat memproses foto.');
+      notify(err.message || 'Gagal memproses Photostrip Natal.');
     }
-  }
+  });
 
   async function pollJob(jobId) {
     try {
@@ -662,7 +608,7 @@
       if (!res.ok) throw new Error(data.error || 'Sesi tidak ditemukan.');
 
       if (data.status === 'processing') {
-        setProcessingProgress(data.progress || 25, data.phase || 'Meracik foto Natal...');
+        setProcessingProgress(data.progress || 25, data.phase || 'Menyusun foto Natal...');
         setTimeout(() => pollJob(jobId), 450);
         return;
       }
@@ -670,42 +616,96 @@
         throw new Error(data.error || 'Pemrosesan foto gagal.');
       }
       setProcessingProgress(100, 'Selesai! Selamat Natal!');
-      setTimeout(() => renderCompletedJob(jobId, data), 260);
+      setTimeout(() => showCompletedResult(jobId, data), 240);
     } catch (err) {
       processingModal.hidden = true;
-      document.getElementById('capture-picker').hidden = false;
-      notify(err.message || 'Gagal memeriksa status foto.');
+      notify(err.message || 'Terjadi kesalahan saat memeriksa hasil.');
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Result Screen & Google Drive QR Code Flow
+  // Stage 3: Celebration Result & Instant Hero QR Code
   // ---------------------------------------------------------------------------
-  function renderCompletedJob(jobId, data) {
+  function switchResultTab(tab) {
+    if (!currentResultData) return;
+    activeResultTab = tab;
+    document.querySelectorAll('#showcase-tabs .tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    const img = document.getElementById('result-active-img');
+    const dlBtn = document.getElementById('btn-download-active');
+    if (tab === 'gif') {
+      img.src = currentResultData.gif_url;
+      dlBtn.href = currentResultData.gif_url;
+      dlBtn.download = 'christmas-loop.gif';
+      dlBtn.textContent = 'UNDUH GIF SALJU';
+    } else if (tab === 'story') {
+      img.src = currentResultData.story_url;
+      dlBtn.href = currentResultData.story_url;
+      dlBtn.download = 'christmas-story.jpg';
+      dlBtn.textContent = 'UNDUH STORY 1080×1920';
+    } else {
+      img.src = currentResultData.frame_url;
+      dlBtn.href = currentResultData.frame_url;
+      dlBtn.download = 'christmas-frame.jpg';
+      dlBtn.textContent = 'UNDUH PHOTOSTRIP NATAL';
+    }
+  }
+
+  document.querySelectorAll('#showcase-tabs .tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchResultTab(btn.dataset.tab));
+  });
+
+  function renderHeroQr() {
+    const loading = document.getElementById('qr-hero-loading');
+    const img = document.getElementById('qr-hero-img');
+    const badge = document.getElementById('qr-hero-badge');
+    const sub = document.getElementById('qr-hero-sub');
+    const link = document.getElementById('qr-hero-link');
+    const alertBox = document.getElementById('qr-hero-alert');
+    const retryBtn = document.getElementById('btn-retry-drive');
+
+    if (currentDriveQr) {
+      loading.hidden = true;
+      img.src = currentDriveQr;
+      img.hidden = false;
+      badge.textContent = 'GOOGLE DRIVE · SCAN QR';
+      sub.textContent = 'Arahkan kamera HP untuk langsung membuka folder Google Drive berisi semua hasil foto Natalmu.';
+      if (currentDriveUrl) {
+        link.href = currentDriveUrl;
+        link.textContent = 'Buka Folder Google Drive ↗';
+        link.hidden = false;
+      }
+      alertBox.hidden = true;
+      retryBtn.hidden = true;
+    } else if (currentLocalQr) {
+      loading.hidden = true;
+      img.src = currentLocalQr;
+      img.hidden = false;
+      badge.textContent = 'QR UNDUH WI-FI LOKAL';
+      sub.textContent = 'Scan QR di jaringan Wi-Fi yang sama untuk unduh ke HP, atau klik coba unggah Drive lagi.';
+      if (currentLocalUrl) {
+        link.href = currentLocalUrl;
+        link.textContent = 'Buka Halaman Unduh Lokal ↗';
+        link.hidden = false;
+      }
+      retryBtn.hidden = false;
+    } else {
+      loading.hidden = false;
+      img.hidden = true;
+    }
+  }
+
+  function showCompletedResult(jobId, data) {
     processingModal.hidden = true;
     currentJobId = jobId;
+    currentResultData = data;
     currentDriveUrl = data.drive_url || '';
     currentDriveQr = data.qr_base64 || '';
     currentLocalUrl = data.local_url || '';
     currentLocalQr = data.local_qr_base64 || '';
 
-    document.getElementById('result-guest-name').textContent = `${guestName}!`;
-    document.getElementById('result-style-name').textContent = data.style || activeStyleName;
-
-    const frameImg = document.getElementById('frame-image');
-    const gifImg = document.getElementById('gif-image');
-    const storyImg = document.getElementById('story-image');
-    const frameBtn = document.getElementById('frame-download-btn');
-    const gifBtn = document.getElementById('gif-download-btn');
-    const storyBtn = document.getElementById('story-download-btn');
-    const zipBtn = document.getElementById('zip-download-btn');
-
-    frameImg.src = data.frame_url;
-    gifImg.src = data.gif_url;
-    storyImg.src = data.story_url;
-    frameBtn.href = data.frame_url;
-    gifBtn.href = data.gif_url;
-    storyBtn.href = data.story_url;
+    const zipBtn = document.getElementById('btn-download-zip');
     if (data.zip_url) {
       zipBtn.href = data.zip_url;
       zipBtn.hidden = false;
@@ -713,101 +713,49 @@
       zipBtn.hidden = true;
     }
 
-    const emailBanner = document.getElementById('result-email-banner');
+    const noteEl = document.getElementById('result-engine-note');
+    if (data.ai_fallback_note) {
+      noteEl.textContent = data.ai_fallback_note;
+      noteEl.hidden = false;
+    } else {
+      noteEl.textContent = data.engine_used === 'ai'
+        ? `Diproses oleh Pixora AI · Gaya: ${data.style}`
+        : `Filter Cepat Natal · Gaya: ${data.style}`;
+      noteEl.hidden = false;
+    }
+
+    const alertBox = document.getElementById('qr-hero-alert');
+    if (data.drive_error && !currentDriveQr) {
+      alertBox.textContent = data.drive_error;
+      alertBox.hidden = false;
+    } else {
+      alertBox.hidden = true;
+    }
+
+    const emailStatus = document.getElementById('email-sent-status');
+    const lateEmailInput = document.getElementById('result-late-email');
+    if (lateEmailInput) lateEmailInput.value = data.guest_email || '';
     if (data.email_sent && data.email_sent_to) {
-      emailBanner.textContent = `Tautan Google Drive sudah terkirim ke ${data.email_sent_to}`;
-      emailBanner.hidden = false;
+      emailStatus.textContent = `Tautan Drive terkirim ke ${data.email_sent_to}`;
+      emailStatus.hidden = false;
     } else {
-      emailBanner.hidden = true;
+      emailStatus.hidden = true;
     }
 
-    const lateEmailInput = document.getElementById('result-guest-email');
-    if (lateEmailInput && guestEmail) lateEmailInput.value = guestEmail;
-
-    updateInlineQrCard();
-
-    document.getElementById('result-section').hidden = false;
+    switchResultTab('frame');
+    renderHeroQr();
+    showStage('result');
     playChristmasJingle();
-
-    // If Drive wasn't uploaded automatically yet, trigger background check/upload
-    if (!currentDriveQr && window.CHRISTMAS_DRIVE_STATUS?.configured) {
-      triggerDriveUpload(false);
-    }
   }
 
-  function updateInlineQrCard() {
-    const loadingEl = document.getElementById('inline-qr-loading');
-    const imgEl = document.getElementById('inline-qr-img');
-    const captionEl = document.getElementById('inline-qr-caption');
-    const labelEl = document.getElementById('inline-qr-label');
-    const driveLinkEl = document.getElementById('result-drive-link');
-
-    if (currentDriveQr) {
-      loadingEl.hidden = true;
-      imgEl.src = currentDriveQr;
-      imgEl.hidden = false;
-      captionEl.textContent = 'Scan untuk buka Google Drive';
-      captionEl.hidden = false;
-      labelEl.textContent = 'SCAN QR · GOOGLE DRIVE';
-      if (driveLinkEl && currentDriveUrl) {
-        driveLinkEl.href = currentDriveUrl;
-        driveLinkEl.hidden = false;
-      }
-    } else if (currentLocalQr) {
-      loadingEl.hidden = true;
-      imgEl.src = currentLocalQr;
-      imgEl.hidden = false;
-      captionEl.textContent = 'Scan via Wi-Fi Lokal (atau hubungkan Drive di Admin)';
-      captionEl.hidden = false;
-      labelEl.textContent = 'SCAN QR · UNDUH KE HP';
-      if (driveLinkEl) driveLinkEl.hidden = true;
-    } else {
-      loadingEl.hidden = false;
-      imgEl.hidden = true;
-      captionEl.hidden = true;
-    }
-  }
-
-  async function triggerDriveUpload(openModal = true) {
+  document.getElementById('btn-retry-drive')?.addEventListener('click', async () => {
     if (!currentJobId) return;
-    const modal = document.getElementById('qr-modal');
-    const loadingEl = document.getElementById('qr-drive-loading');
-    const imgWrap = document.getElementById('qr-drive-image-wrap');
-    const qrImg = document.getElementById('qr-drive-img');
-    const hintEl = document.getElementById('qr-scan-hint');
-    const directLink = document.getElementById('qr-direct-link');
-    const setupNotice = document.getElementById('qr-setup-notice');
-    const setupText = document.getElementById('qr-setup-text');
-    const errEl = document.getElementById('qr-drive-error');
-    const badgeEl = document.getElementById('qr-mode-badge');
-    const retryBtn = document.getElementById('qr-retry-drive');
-
-    if (openModal) {
-      modal.hidden = false;
-      setupNotice.hidden = true;
-      errEl.hidden = true;
-      retryBtn.hidden = true;
-    }
-
-    if (currentDriveQr) {
-      loadingEl.hidden = true;
-      qrImg.src = currentDriveQr;
-      imgWrap.hidden = false;
-      badgeEl.textContent = 'GOOGLE DRIVE · SCAN QR';
-      hintEl.textContent = 'Arahkan kamera HP untuk membuka folder Google Drive';
-      if (currentDriveUrl) {
-        directLink.href = currentDriveUrl;
-        directLink.hidden = false;
-      }
-      updateInlineQrCard();
-      return;
-    }
-
-    if (openModal) {
-      loadingEl.hidden = false;
-      imgWrap.hidden = true;
-    }
-
+    const loading = document.getElementById('qr-hero-loading');
+    const img = document.getElementById('qr-hero-img');
+    const alertBox = document.getElementById('qr-hero-alert');
+    loading.hidden = false;
+    img.hidden = true;
+    alertBox.hidden = true;
     try {
       const res = await fetch(`/api/jobs/${currentJobId}/upload-drive`, {
         method: 'POST',
@@ -815,94 +763,58 @@
         body: JSON.stringify({ drive_url: currentDriveUrl }),
       });
       const data = await res.json();
-      loadingEl.hidden = true;
-
       if (data.success && data.qr_base64) {
         currentDriveUrl = data.drive_url || '';
         currentDriveQr = data.qr_base64;
-        qrImg.src = currentDriveQr;
-        imgWrap.hidden = false;
-        badgeEl.textContent = 'GOOGLE DRIVE · SCAN QR';
-        hintEl.textContent = 'Arahkan kamera HP untuk mengunduh semua foto dari Google Drive';
-        directLink.href = currentDriveUrl;
-        directLink.hidden = !currentDriveUrl;
-        setupNotice.hidden = true;
-        errEl.hidden = true;
-        updateInlineQrCard();
+        renderHeroQr();
         notify('Berhasil diunggah ke Google Drive!');
-        return;
-      }
-
-      // Fallback to local Wi-Fi QR when Drive is not configured yet
-      if (data.local_qr_base64) {
-        currentLocalQr = data.local_qr_base64;
-        currentLocalUrl = data.local_url || '';
-        qrImg.src = currentLocalQr;
-        imgWrap.hidden = false;
-        badgeEl.textContent = 'QR UNDUH LOKAL (WI-FI)';
-        hintEl.textContent = 'Scan QR (di jaringan Wi-Fi yang sama) untuk simpan foto ke HP';
-        directLink.href = currentLocalUrl;
-        directLink.hidden = !currentLocalUrl;
-        updateInlineQrCard();
-      }
-
-      if (data.needs_setup) {
-        if (setupText && data.message) setupText.textContent = data.message;
-        setupNotice.hidden = false;
-        retryBtn.hidden = false;
       } else {
-        errEl.textContent = data.message || data.error || 'Upload Google Drive gagal.';
-        errEl.hidden = false;
-        retryBtn.hidden = false;
+        if (data.local_qr_base64) {
+          currentLocalQr = data.local_qr_base64;
+          currentLocalUrl = data.local_url || '';
+        }
+        renderHeroQr();
+        alertBox.textContent = data.message || data.error || 'Upload Google Drive gagal.';
+        alertBox.hidden = false;
       }
     } catch (err) {
-      loadingEl.hidden = true;
-      errEl.textContent = err.message || 'Gagal menghubungi server upload Google Drive.';
-      errEl.hidden = false;
-      retryBtn.hidden = false;
+      renderHeroQr();
+      alertBox.textContent = err.message || 'Gagal menghubungi server upload Drive.';
+      alertBox.hidden = false;
     }
-  }
-
-  document.getElementById('btn-upload-drive')?.addEventListener('click', () => triggerDriveUpload(true));
-  document.getElementById('inline-qr-zoom-btn')?.addEventListener('click', () => triggerDriveUpload(true));
-  document.getElementById('qr-retry-drive')?.addEventListener('click', () => {
-    currentDriveQr = '';
-    triggerDriveUpload(true);
-  });
-  document.getElementById('qr-close')?.addEventListener('click', () => {
-    document.getElementById('qr-modal').hidden = true;
   });
 
-  // Late Email Send
-  document.getElementById('btn-send-result-email')?.addEventListener('click', async () => {
-    const inp = document.getElementById('result-guest-email');
+  document.getElementById('btn-send-email')?.addEventListener('click', async () => {
+    const inp = document.getElementById('result-late-email');
+    const statusEl = document.getElementById('email-sent-status');
     const email = (inp?.value || '').trim();
     if (!email || !email.includes('@')) {
-      notify('Masukkan alamat email yang valid (contoh: nama@gmail.com).');
+      notify('Masukkan alamat email yang valid.');
       return;
     }
-    const btn = document.getElementById('btn-send-result-email');
+    const btn = document.getElementById('btn-send-email');
     btn.disabled = true;
     btn.textContent = '...';
     try {
       const res = await fetch(`/api/jobs/${currentJobId}/send-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, guest_name: guestName, drive_url: currentDriveUrl }),
+        body: JSON.stringify({
+          email,
+          guest_name: currentResultData?.guest_name || 'Sobat Natal',
+          drive_url: currentDriveUrl,
+        }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Gagal mengirim email.');
-      }
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal mengirim email.');
       if (data.drive_url) currentDriveUrl = data.drive_url;
       if (data.qr_base64) {
         currentDriveQr = data.qr_base64;
-        updateInlineQrCard();
+        renderHeroQr();
       }
-      const banner = document.getElementById('result-email-banner');
-      banner.textContent = `Tautan Google Drive berhasil dikirim ke ${email}!`;
-      banner.hidden = false;
-      notify(`Email terkirim ke ${email}!`);
+      statusEl.textContent = `Berhasil terkirim ke ${email}!`;
+      statusEl.hidden = false;
+      notify(`Link Google Drive terkirim ke ${email}!`);
     } catch (err) {
       notify(err.message || 'Gagal mengirim email.');
     } finally {
@@ -911,30 +823,26 @@
     }
   });
 
-  // Start Over (Reset for Next Guest)
-  function startOver() {
-    document.getElementById('qr-modal').hidden = true;
-    document.getElementById('result-section').hidden = true;
-    document.getElementById('capture-picker').hidden = true;
-    document.getElementById('booth-grid').hidden = false;
-    capturedPhotos.forEach((p) => URL.revokeObjectURL(p.url));
-    capturedPhotos = [];
-    selectedOrder = [];
+  // Start New Session -> Directly back to Live Camera Mirror!
+  document.getElementById('btn-new-session')?.addEventListener('click', () => {
+    capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });
+    capturedShots = [null, null, null];
     currentJobId = null;
+    currentResultData = null;
     currentDriveUrl = '';
     currentDriveQr = '';
     currentLocalUrl = '';
     currentLocalQr = '';
-    shotCounter.textContent = `0 / ${maxPhotos}`;
-    mountVideoTo(cameraFrame);
+    const nInp = document.getElementById('studio-guest-name');
+    const eInp = document.getElementById('studio-guest-email');
+    if (nInp) nInp.value = '';
+    if (eInp) eInp.value = '';
+    showStage('mirror');
     notify('Siap untuk sesi foto Natal berikutnya!');
-  }
-
-  document.getElementById('start-over')?.addEventListener('click', startOver);
-  document.getElementById('qr-take-again')?.addEventListener('click', startOver);
+  });
 
   // ---------------------------------------------------------------------------
-  // Admin Modal (Configure Google Drive GAS Webhook / Folder ID live)
+  // Admin Modal (Pixora API & Google Drive Override)
   // ---------------------------------------------------------------------------
   const adminModal = document.getElementById('admin-modal');
   const adminPinGate = document.getElementById('admin-pin-gate');
@@ -961,9 +869,7 @@
 
   async function loadAdminConfig(pin) {
     try {
-      const res = await fetch('/api/admin/config', {
-        headers: { 'x-admin-pin': pin },
-      });
+      const res = await fetch('/api/admin/config', { headers: { 'x-admin-pin': pin } });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         adminPinCache = '';
@@ -977,13 +883,13 @@
       adminPinGate.hidden = true;
       adminForm.hidden = false;
       document.getElementById('admin-drive-status-text').textContent = data.drive_status?.label || '—';
+      document.getElementById('admin-ai-status-text').textContent = data.ai_status?.configured ? 'Siap' : 'Offline / Belum Ada Key';
       document.getElementById('admin-gas-url').value = data.config?.GAS_WEBHOOK_URL || '';
       document.getElementById('admin-folder-id').value = data.config?.GDRIVE_FOLDER_ID || '';
-      document.getElementById('admin-frame-folder-id').value = data.config?.FRAME_GDRIVE_FOLDER_ID || '';
-      document.getElementById('admin-smtp-user').value = data.config?.SMTP_USER || '';
-      document.getElementById('admin-smtp-pass').value = '';
-    } catch (err) {
-      adminPinError.textContent = 'Gagal memuat konfigurasi admin.';
+      document.getElementById('admin-bifrost-url').value = data.config?.BIFROST_API_URL || '';
+      document.getElementById('admin-colab-url').value = data.config?.IMAGE_API_URL || '';
+    } catch (_) {
+      adminPinError.textContent = 'Gagal memuat konfigurasi.';
       adminPinError.hidden = false;
     }
   }
@@ -991,7 +897,6 @@
   document.getElementById('admin-pin-submit')?.addEventListener('click', () => {
     loadAdminConfig((adminPinInput?.value || '').trim());
   });
-
   adminPinInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') loadAdminConfig((adminPinInput?.value || '').trim());
   });
@@ -1001,30 +906,24 @@
     const payload = {
       GAS_WEBHOOK_URL: document.getElementById('admin-gas-url').value.trim(),
       GDRIVE_FOLDER_ID: document.getElementById('admin-folder-id').value.trim(),
-      FRAME_GDRIVE_FOLDER_ID: document.getElementById('admin-frame-folder-id').value.trim(),
-      SMTP_USER: document.getElementById('admin-smtp-user').value.trim(),
-      SMTP_PASSWORD: document.getElementById('admin-smtp-pass').value.trim(),
+      BIFROST_API_URL: document.getElementById('admin-bifrost-url').value.trim(),
+      IMAGE_API_URL: document.getElementById('admin-colab-url').value.trim(),
     };
     try {
       const res = await fetch('/api/admin/config', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-pin': adminPinCache,
-        },
+        headers: { 'Content-Type': 'application/json', 'x-admin-pin': adminPinCache },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan pengaturan.');
-      window.CHRISTMAS_DRIVE_STATUS = data.drive_status;
-      document.getElementById('admin-drive-status-text').textContent = data.drive_status?.label || 'Tersimpan';
-      const statusPill = document.getElementById('drive-status-pill');
-      if (statusPill && data.drive_status) {
-        statusPill.innerHTML = `<i class="status-dot ${data.drive_status.configured ? 'is-on' : ''}"></i> ${
-          data.drive_status.configured ? 'GOOGLE DRIVE AKTIF' : 'DRIVE SIAP DIATUR'
-        }`;
+      const pill = document.getElementById('drive-status-pill');
+      if (pill && data.drive_status) {
+        pill.innerHTML = `<i class="dot ${data.drive_status.configured ? 'is-on' : ''}"></i><span>${
+          data.drive_status.configured ? 'DRIVE AKTIF' : 'QR LOKAL'
+        }</span>`;
       }
-      notify('Pengaturan Google Drive berhasil disimpan!');
+      notify('Pengaturan Pixora & Google Drive tersimpan!');
       adminModal.hidden = true;
     } catch (err) {
       notify(err.message || 'Gagal menyimpan pengaturan.');

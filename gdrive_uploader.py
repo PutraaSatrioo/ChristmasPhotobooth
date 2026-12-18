@@ -1,4 +1,4 @@
-"""Google Drive uploader (GAS Webhook + OAuth API) and QR Code generator for Christmas Photobooth."""
+"""Google Drive uploader (Pixora GAS Webhook + OAuth API) and QR Code generator for Christmas Photobooth."""
 import base64
 import io
 import json
@@ -13,28 +13,29 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OAUTH_CLIENT_FILE = os.path.join(ROOT, 'client_secret.json')
 TOKEN_FILE = os.path.join(ROOT, 'token.json')
 CONFIG_FILE = os.path.join(ROOT, 'gdrive_config.json')
+DEFAULT_PIXORA_FOLDER_ID = '1UGrNGDPlzmXrKb9IHTIW5jhSZ_G0kbUC'
 SCOPES = ['https://www.googleapis.com/auth/drive']
 
 
 def get_parent_folder_id():
-    """Read a Drive folder ID from env or gdrive_config.json."""
+    """Read Drive folder ID from env, gdrive_config.json, or Pixora default."""
     env_folder = os.environ.get('GDRIVE_FOLDER_ID', '').strip()
     if env_folder:
         return env_folder
     if not os.path.isfile(CONFIG_FILE):
-        return ''
+        return DEFAULT_PIXORA_FOLDER_ID
     try:
         with open(CONFIG_FILE, 'r', encoding='utf-8-sig') as config_file:
             data = json.load(config_file)
         folder_id = data.get('folder_id') or data.get('parent_folder_id')
-        return folder_id.strip() if isinstance(folder_id, str) and folder_id.strip() else ''
+        return folder_id.strip() if isinstance(folder_id, str) and folder_id.strip() else DEFAULT_PIXORA_FOLDER_ID
     except Exception as exc:
         print(f'[Google Drive] Gagal membaca {CONFIG_FILE}: {exc}', file=sys.stderr)
-        return ''
+        return DEFAULT_PIXORA_FOLDER_ID
 
 
 def get_drive_status():
-    """Inspect current Google Drive configuration mode."""
+    """Inspect current Google Drive configuration mode (GAS Webhook or OAuth)."""
     gas_url = os.environ.get('GAS_WEBHOOK_URL', '').strip()
     folder_id = get_parent_folder_id()
     has_token = os.path.isfile(TOKEN_FILE) or bool(os.environ.get('GDRIVE_TOKEN_JSON', '').strip())
@@ -43,26 +44,26 @@ def get_drive_status():
         return {
             'configured': True,
             'mode': 'gas_webhook',
-            'label': 'Google Apps Script Webhook Aktif',
+            'label': 'Google Drive Aktif (Pixora GAS Webhook)',
             'folder_id': folder_id,
         }
     if folder_id and (has_token or has_client):
         return {
             'configured': True,
             'mode': 'oauth',
-            'label': 'Google Drive OAuth Aktif',
+            'label': 'Google Drive Aktif (Pixora OAuth API)',
             'folder_id': folder_id,
         }
     return {
         'configured': False,
         'mode': 'none',
-        'label': 'Belum Dikonfigurasi (Mode Unduh Lokal)',
+        'label': 'Google Drive Belum Aktif (Mode QR Lokal)',
         'folder_id': folder_id,
     }
 
 
 def generate_qr_base64(url, fill_color='#7f1d1d', back_color='#ffffff'):
-    """Return a high-contrast festive QR code as a PNG data URL."""
+    """Return a high-contrast festive Christmas QR code as a PNG data URL."""
     qr = qrcode.QRCode(
         version=1,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
@@ -78,7 +79,7 @@ def generate_qr_base64(url, fill_color='#7f1d1d', back_color='#ffffff'):
 
 
 def _get_oauth_credentials():
-    """Load saved OAuth credentials or start a local OAuth consent flow."""
+    """Load saved OAuth credentials (from Pixora token.json / env) or run local OAuth flow."""
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -106,14 +107,11 @@ def _get_oauth_credentials():
     if not credentials or not credentials.valid:
         if os.environ.get('VERCEL'):
             if not token_env:
-                raise RuntimeError(
-                    'GDRIVE_TOKEN_JSON belum diisi di Vercel Environment Variables.'
-                )
+                raise RuntimeError('GDRIVE_TOKEN_JSON belum diisi di Vercel Environment Variables.')
             raise RuntimeError('Token OAuth Google Drive di GDRIVE_TOKEN_JSON tidak valid atau sudah dicabut.')
         if not os.path.isfile(OAUTH_CLIENT_FILE):
             raise FileNotFoundError(
-                'File client_secret.json belum ada. Letakkan OAuth Client ID (Desktop app) '
-                'sebagai client_secret.json di root proyek, atau isi GAS_WEBHOOK_URL di Panel Admin / .env.'
+                'File client_secret.json atau token.json belum ada, dan GAS_WEBHOOK_URL belum terisi.'
             )
         flow = InstalledAppFlow.from_client_secrets_file(OAUTH_CLIENT_FILE, SCOPES)
         credentials = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True)
@@ -127,7 +125,6 @@ def _get_oauth_credentials():
 
 
 def _google_api_error(exc):
-    """Format Google API errors with status and response details when available."""
     status = getattr(getattr(exc, 'resp', None), 'status', None)
     content = getattr(exc, 'content', None)
     if isinstance(content, bytes):
@@ -139,23 +136,21 @@ def _google_api_error(exc):
 
 
 def _build_christmas_email(guest_name, drive_url=''):
-    """Return a warm Christmas Indonesian email subject and body."""
-    subject = f'Selamat Natal, {guest_name}! Foto Christmas Photobooth Kamu Sudah Siap'
+    subject = f'Selamat Natal, {guest_name}! Hasil Christmas Photobooth Kamu Sudah Siap'
     link_block = f'\n{drive_url}\n' if drive_url else ''
     body = (
         f'Halo {guest_name}, Selamat Hari Natal!\n\n'
-        f'Terima kasih telah mengabadikan momen hangat Natal bersama kami di Christmas Photobooth!\n'
-        f'Foto photostrip, GIF animasi salju, dan story Natal kamu sudah siap untuk disimpan dan dibagikan.\n\n'
-        f'Buka dan unduh seluruh hasil fotomu melalui tautan Google Drive berikut:{link_block}\n'
-        f'Semoga damai dan sukacita Natal menyertai kamu dan orang-orang terkasih.\n\n'
+        f'Terima kasih telah merayakan momen Natal bersama Christmas Photobooth!\n'
+        f'Photostrip Natal, GIF animasi salju, dan Story 1080x1920 kamu sudah siap diunduh.\n\n'
+        f'Buka dan simpan semua hasil fotomu melalui Google Drive berikut:{link_block}\n'
+        f'Semoga damai, kasih, dan sukacita Natal selalu menyertai!\n\n'
         f'Salam hangat,\n'
-        f'Tim Christmas Photobooth'
+        f'Christmas Photobooth'
     )
     return subject, body
 
 
 def send_smtp_email(recipient_email, guest_name, drive_url):
-    """Send Google Drive link via SMTP if SMTP_USER and SMTP_PASSWORD are set."""
     smtp_user = os.environ.get('SMTP_USER', '').strip()
     smtp_password = os.environ.get('SMTP_PASSWORD', '').strip()
     if not smtp_user or not smtp_password or not recipient_email:
@@ -182,7 +177,6 @@ def send_smtp_email(recipient_email, guest_name, drive_url):
 
 
 def send_drive_link_email(recipient_email, guest_name, drive_url, job_id='', job_path=None):
-    """Send an existing Google Drive link to a guest email (SMTP -> GAS webhook fallback)."""
     clean_email = (recipient_email or '').strip()
     if not clean_email or '@' not in clean_email:
         return {'success': False, 'error': 'Format email tidak valid.'}
@@ -224,11 +218,11 @@ def send_drive_link_email(recipient_email, guest_name, drive_url, job_id='', job
         except Exception as exc:
             return {'success': False, 'error': f'Gagal mengirim email lewat Google Apps Script: {exc}'}
 
-    return {'success': False, 'error': 'Server email belum dikonfigurasi (isi GAS_WEBHOOK_URL atau SMTP di .env / Admin).'}
+    return {'success': False, 'error': 'Server email belum dikonfigurasi (GAS_WEBHOOK_URL atau SMTP).'}
 
 
 def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_email=None):
-    """Send Base64 rendered files via POST to a Google Apps Script Web App webhook."""
+    """Send Base64 rendered files via POST to Pixora's Google Apps Script Web App webhook."""
     import requests
 
     parent_id = get_parent_folder_id()
@@ -253,7 +247,7 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
         })
 
     if not files_payload:
-        raise RuntimeError('Tidak ada file hasil foto untuk dikirim ke Google Apps Script.')
+        raise RuntimeError('Tidak ada file hasil foto untuk dikirim ke Google Drive.')
 
     primary = files_payload[0]
     primary_data_url = f"data:{primary['mimeType']};base64,{primary['base64']}"
@@ -298,7 +292,7 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
 
 
 def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
-    """Upload a completed Christmas photo package via GAS webhook (if configured) or Drive API."""
+    """Upload via Pixora's GAS Webhook first (if set), then fallback to Google Drive OAuth API."""
     gas_webhook_url = os.environ.get('GAS_WEBHOOK_URL', '').strip()
     if gas_webhook_url:
         try:
@@ -306,22 +300,21 @@ def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
         except Exception as exc:
             detail = str(exc)
             print(f'[Google Apps Script] Upload gagal untuk job {job_id}: {detail}', file=sys.stderr)
-            return {
-                'success': False,
-                'needs_setup': False,
-                'error': detail,
-                'message': f'Upload Google Apps Script gagal: {detail}',
-            }
+            # If OAuth token also exists locally, fall through to OAuth instead of failing immediately
+            if not (os.path.isfile(TOKEN_FILE) or os.environ.get('GDRIVE_TOKEN_JSON', '').strip()):
+                return {
+                    'success': False,
+                    'needs_setup': False,
+                    'error': detail,
+                    'message': f'Upload Google Apps Script gagal: {detail}',
+                }
 
     parent_id = get_parent_folder_id()
     if not parent_id:
         return {
             'success': False,
             'needs_setup': True,
-            'message': (
-                'Google Drive belum dikonfigurasi. Isi GAS_WEBHOOK_URL atau GDRIVE_FOLDER_ID '
-                '(+ client_secret.json) melalui Panel Admin atau file .env.'
-            ),
+            'message': 'Folder Google Drive belum diatur. Periksa GDRIVE_FOLDER_ID atau GAS_WEBHOOK_URL.',
         }
 
     try:
@@ -332,7 +325,7 @@ def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
         service.files().get(fileId=parent_id, fields='id,name,mimeType').execute()
 
         folder_metadata = {
-            'name': f'Christmas Photobooth - {guest_name} ({job_id[:8]})',
+            'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
             'mimeType': 'application/vnd.google-apps.folder',
             'parents': [parent_id],
         }
@@ -372,7 +365,7 @@ def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
                     sendNotificationEmail=True,
                     emailMessage=(
                         f'Selamat Natal {guest_name}! Foto Christmas Photobooth kamu sudah siap. '
-                        f'Buka folder Google Drive ini untuk mengunduh semua fotomu: {drive_url}'
+                        f'Unduh di sini: {drive_url}'
                     ),
                 ).execute()
                 email_sent = True

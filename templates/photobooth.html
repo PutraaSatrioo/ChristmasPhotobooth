@@ -9,35 +9,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='2') }}">
 </head>
 <body>
-  <!-- Animated Falling Snow Canvas Layer -->
+  <!-- Layered Falling Snow Canvas -->
   <canvas id="snow-canvas" class="snow-canvas" aria-hidden="true"></canvas>
 
-  <!-- Festive Top Fairy String Lights -->
+  <!-- Twinkling Christmas Fairy String Lights -->
   <div class="fairy-lights-bar" aria-hidden="true">
-    <span class="bulb b-red"></span>
-    <span class="bulb b-white"></span>
-    <span class="bulb b-green"></span>
-    <span class="bulb b-gold"></span>
-    <span class="bulb b-red"></span>
-    <span class="bulb b-white"></span>
-    <span class="bulb b-green"></span>
-    <span class="bulb b-gold"></span>
-    <span class="bulb b-red"></span>
-    <span class="bulb b-white"></span>
-    <span class="bulb b-green"></span>
-    <span class="bulb b-gold"></span>
-    <span class="bulb b-red"></span>
-    <span class="bulb b-white"></span>
-    <span class="bulb b-green"></span>
-    <span class="bulb b-gold"></span>
-    <span class="bulb b-red"></span>
-    <span class="bulb b-white"></span>
+    <span class="bulb b-red"></span><span class="bulb b-white"></span><span class="bulb b-green"></span><span class="bulb b-gold"></span>
+    <span class="bulb b-red"></span><span class="bulb b-white"></span><span class="bulb b-green"></span><span class="bulb b-gold"></span>
+    <span class="bulb b-red"></span><span class="bulb b-white"></span><span class="bulb b-green"></span><span class="bulb b-gold"></span>
+    <span class="bulb b-red"></span><span class="bulb b-white"></span><span class="bulb b-green"></span><span class="bulb b-gold"></span>
+    <span class="bulb b-red"></span><span class="bulb b-white"></span>
   </div>
 
-  <!-- Swaying Corner Ornaments -->
+  <!-- Swaying Top Corner Ornaments -->
   <div class="hanging-ornament ornament-left" aria-hidden="true">
     <span class="ornament-string"></span>
     <span class="ornament-cap"></span>
@@ -49,29 +36,23 @@
     <span class="ornament-ball ball-green"></span>
   </div>
 
-  <!-- Animated Corner Christmas Trees Backdrop -->
+  <!-- Animated Corner Christmas Trees & Snow Drifts -->
   <div class="bg-christmas-trees" aria-hidden="true">
     <svg class="xmas-tree tree-left" viewBox="0 0 180 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Glow behind star -->
-      <circle cx="90" cy="24" r="20" fill="#fde047" opacity="0.22" class="star-halo"/>
-      <!-- Trunk -->
+      <circle cx="90" cy="24" r="22" fill="#fde047" opacity="0.22" class="star-halo"/>
       <rect x="76" y="196" width="28" height="32" rx="4" fill="#6b3416"/>
-      <!-- Gift boxes -->
-      <rect x="28" y="204" width="32" height="24" rx="4" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
-      <rect x="41" y="204" width="6" height="24" fill="#fde047"/>
+      <rect x="26" y="204" width="32" height="24" rx="4" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+      <rect x="39" y="204" width="6" height="24" fill="#fde047"/>
       <rect x="122" y="208" width="28" height="20" rx="4" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
-      <rect x="133" y="208" width="6" height="20" fill="#dc2626"/>
-      <!-- Tree Layers -->
-      <path d="M90 108 L22 200 L158 200 Z" fill="#14532d"/>
-      <path d="M90 108 L90 200 L158 200 Z" fill="#166534"/>
+      <rect x="133" y="208" width="6" height="20" fill="#166534"/>
+      <path d="M90 108 L20 200 L160 200 Z" fill="#14532d"/>
+      <path d="M90 108 L90 200 L160 200 Z" fill="#166534"/>
       <path d="M90 68 L34 152 L146 152 Z" fill="#15803d"/>
       <path d="M90 68 L90 152 L146 152 Z" fill="#1d8f46"/>
       <path d="M90 32 L50 104 L130 104 Z" fill="#16a34a"/>
       <path d="M90 32 L90 104 L130 104 Z" fill="#22c55e" opacity="0.85"/>
-      <!-- Snow tips -->
       <path d="M90 32 L78 54 Q90 48 102 54 Z" fill="#ffffff" opacity="0.92"/>
       <path d="M50 104 Q62 96 72 104 Q82 97 90 104 Q100 97 110 104 Q120 96 130 104 L122 110 Q106 105 90 110 Q74 105 58 110 Z" fill="#ffffff" opacity="0.88"/>
-      <!-- Twinkling Garland Bulbs -->
       <circle cx="72" cy="84" r="5" fill="#ef4444" class="twinkle t1"/>
       <circle cx="106" cy="88" r="5" fill="#fde047" class="twinkle t2"/>
       <circle cx="60" cy="130" r="5.5" fill="#ffffff" class="twinkle t3"/>
@@ -81,19 +62,18 @@
       <circle cx="80" cy="172" r="6" fill="#ffffff" class="twinkle t3"/>
       <circle cx="110" cy="176" r="6" fill="#ef4444" class="twinkle t1"/>
       <circle cx="136" cy="184" r="5.5" fill="#fde047" class="twinkle t3"/>
-      <!-- Top Star -->
       <polygon points="90,8 95,20 108,21 98,29 101,41 90,34 79,41 82,29 72,21 85,20" fill="#fde047" stroke="#f59e0b" stroke-width="1.2" class="tree-star"/>
     </svg>
 
     <svg class="xmas-tree tree-right" viewBox="0 0 180 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="90" cy="24" r="20" fill="#fde047" opacity="0.22" class="star-halo"/>
+      <circle cx="90" cy="24" r="22" fill="#fde047" opacity="0.22" class="star-halo"/>
       <rect x="76" y="196" width="28" height="32" rx="4" fill="#6b3416"/>
       <rect x="26" y="206" width="30" height="22" rx="4" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
       <rect x="38" y="206" width="6" height="22" fill="#166534"/>
       <rect x="122" y="202" width="32" height="26" rx="4" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
       <rect x="135" y="202" width="6" height="26" fill="#fde047"/>
-      <path d="M90 108 L22 200 L158 200 Z" fill="#14532d"/>
-      <path d="M90 108 L90 200 L158 200 Z" fill="#166534"/>
+      <path d="M90 108 L20 200 L160 200 Z" fill="#14532d"/>
+      <path d="M90 108 L90 200 L160 200 Z" fill="#166534"/>
       <path d="M90 68 L34 152 L146 152 Z" fill="#15803d"/>
       <path d="M90 68 L90 152 L146 152 Z" fill="#1d8f46"/>
       <path d="M90 32 L50 104 L130 104 Z" fill="#16a34a"/>
@@ -115,370 +95,305 @@
     <div class="snow-hill hill-2"></div>
   </div>
 
-  <!-- Admin Button -->
-  <button id="admin-open-btn" class="admin-fab-btn" type="button" title="Pengaturan Google Drive & Admin">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    <span>ADMIN</span>
-  </button>
+  <!-- ======================================================================= -->
+  <!-- STAGE 1: INSTANT LIVE CHRISTMAS MIRROR (LANGSUNG MUNCUL KAMERA DI AWAL) -->
+  <!-- ======================================================================= -->
+  <section class="stage-view mirror-stage" id="mirror-stage">
+    <!-- Top Floating Festive HUD -->
+    <header class="mirror-topbar">
+      <div class="brand-cluster">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><polygon points="12,2 5,12 9,12 4,20 20,20 15,12 19,12" fill="#166534" stroke="#ffffff" stroke-width="1.5"/><rect x="10.5" y="20" width="3" height="3" fill="#fde047"/></svg>
+        </span>
+        <div class="brand-titles">
+          <strong>CHRISTMAS BOOTH</strong>
+          <span>MERRY CHRISTMAS 2026</span>
+        </div>
+      </div>
 
-  <!-- SCREEN 1: WELCOME SCREEN -->
-  <section class="screen-view welcome-screen" id="welcome-screen">
-    <div class="screen-container welcome-container">
+      <div class="mirror-center-pills">
+        <div class="engine-segmented" id="mirror-engine-toggle" role="group" aria-label="Pilih mode render">
+          <button type="button" class="seg-btn active" data-engine="filter">FILTER CEPAT</button>
+          <button type="button" class="seg-btn" data-engine="ai">PIXORA AI NATAL</button>
+        </div>
+        <span class="status-pill" id="drive-status-pill" title="{{ drive_status.label }}">
+          <i class="dot {{ 'is-on' if drive_status.configured else '' }}"></i>
+          <span>{{ 'DRIVE AKTIF' if drive_status.configured else 'QR LOKAL' }}</span>
+        </span>
+      </div>
+
+      <div class="mirror-actions-right">
+        <button class="hud-btn" id="btn-toggle-snow" type="button">SALJU: ON</button>
+        <button class="hud-btn" id="btn-toggle-sfx" type="button">SFX: ON</button>
+        <button class="hud-btn hud-btn-green" id="btn-upload-3" type="button" title="Unggah 3 foto dari perangkat">UNGGAH 3 FOTO</button>
+        <button class="hud-btn hud-btn-icon" id="admin-open-btn" type="button" title="Pengaturan Pixora & Google Drive">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- HERO LIVE CAMERA MIRROR (Expands to True 100vw x 100vh Fullscreen During Photo Capture!) -->
+    <div class="mirror-camera-stage" id="mirror-camera-stage">
+      <div class="mirror-camera-frame" id="mirror-camera-frame">
+        <video id="camera" autoplay playsinline muted></video>
+
+        <!-- Camera Placeholder if permission pending / no webcam -->
+        <div class="camera-placeholder" id="camera-placeholder">
+          <svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+            <polygon points="32,6 14,30 22,30 10,50 54,50 42,30 50,30" fill="#16a34a" stroke="#ffffff" stroke-width="2"/>
+            <rect x="28" y="50" width="8" height="9" fill="#92400e"/>
+            <circle cx="32" cy="8" r="4.5" fill="#fde047"/>
+          </svg>
+          <strong id="camera-status-title">Menyiapkan Kamera Natal...</strong>
+          <span id="camera-status-message">Izinkan akses kamera di browser untuk langsung melihat wajahmu, atau klik "Unggah 3 Foto" di kanan atas.</span>
+          <button id="camera-retry" class="camera-retry-btn" type="button" hidden>Coba Aktifkan Kamera</button>
+        </div>
+
+        <!-- Subtle Festive Frame Corners -->
+        <span class="frame-corner corner-tl"></span>
+        <span class="frame-corner corner-tr"></span>
+        <span class="frame-corner corner-bl"></span>
+        <span class="frame-corner corner-br"></span>
+
+        <!-- Live Style Tag (visible when idle) -->
+        <div class="live-look-pill" id="live-look-pill">
+          <span class="live-dot"></span>
+          <span id="live-look-text">CLASSIC NOEL &middot; 3 POSE OTOMATIS</span>
+        </div>
+
+        <!-- FULLSCREEN CAPTURE OVERLAY HUD (Only visible while shooting!) -->
+        <div class="fullscreen-hud" id="fullscreen-hud" hidden>
+          <div class="fs-top-bar">
+            <div class="fs-pose-banner" id="fs-pose-banner">
+              <span class="fs-shot-badge" id="fs-shot-badge">POSE 1 / 3</span>
+              <strong id="fs-pose-prompt">Senyum Natal Terbaikmu!</strong>
+            </div>
+            <button class="fs-cancel-btn" id="btn-cancel-capture" type="button">BATAL &times;</button>
+          </div>
+
+          <div class="fs-countdown" id="fs-countdown" hidden>3</div>
+
+          <!-- Live 3-Slot Filmstrip Tray at Bottom of Fullscreen Camera -->
+          <div class="fs-filmstrip" id="fs-filmstrip">
+            <div class="fs-slot" data-slot="0"><span class="fs-slot-num">01</span><img alt="Pose 1" hidden></div>
+            <div class="fs-slot" data-slot="1"><span class="fs-slot-num">02</span><img alt="Pose 2" hidden></div>
+            <div class="fs-slot" data-slot="2"><span class="fs-slot-num">03</span><img alt="Pose 3" hidden></div>
+          </div>
+        </div>
+
+        <!-- Crisp White Shutter Flash -->
+        <div class="camera-flash" id="camera-flash" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Festive Floating Dock: Live Style Chips + Giant Red-Gold Shutter Button -->
+    <footer class="mirror-dock" id="mirror-dock">
+      <div class="dock-styles" id="dock-styles" aria-label="Pilih Gaya Natal">
+        {% for style in styles %}
+        <button
+          type="button"
+          class="look-chip {{ 'active' if loop.first else '' }}"
+          data-style="{{ style.id }}"
+          data-name="{{ style.name }}"
+          data-filter="{{ style.css_filter }}">
+          <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=2" alt="{{ style.name }}">
+          <span>{{ style.name }}</span>
+        </button>
+        {% endfor %}
+      </div>
+
+      <button class="festive-shutter-cta" id="btn-start-shoot" type="button">
+        <span class="shutter-ornament-icon" aria-hidden="true"></span>
+        <span class="shutter-cta-text">
+          <strong>MULAI FOTO</strong>
+          <small>FULLSCREEN &middot; 3 POSE</small>
+        </span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- STAGE 2: INTERACTIVE LIVE CHRISTMAS STRIP STUDIO (MEKANIK VERSI SENDIRI)-->
+  <!-- ======================================================================= -->
+  <section class="stage-view studio-stage" id="studio-stage" hidden>
+    <div class="studio-shell">
       <div class="candy-stripe-top" aria-hidden="true"></div>
 
-      <div class="welcome-header-bar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 5,12 9,12 4,20 20,20 15,12 19,12" fill="#166534" stroke="#ffffff" stroke-width="1.5"/><rect x="10.5" y="20" width="3" height="3" fill="#fde047" stroke="none"/></svg>
-          </span>
-          <span class="brand-text"><b>CHRISTMAS</b> PHOTOBOOTH</span>
+      <header class="studio-header">
+        <button class="back-pill-btn" id="btn-studio-retake-all" type="button">&larr; FOTO ULANG SEMUA</button>
+        <div class="studio-header-title">
+          <span class="studio-eyebrow">LIVE STRIP STUDIO</span>
+          <h2>Sesuaikan Photostrip <em>Natalmu</em></h2>
         </div>
-        <div class="welcome-badges">
-          <span class="festive-pill pill-drive" id="drive-status-pill" title="{{ drive_status.label }}">
-            <i class="status-dot {{ 'is-on' if drive_status.configured else '' }}"></i>
-            {{ 'GOOGLE DRIVE AKTIF' if drive_status.configured else 'DRIVE SIAP DIATUR' }}
-          </span>
-          <button class="festive-pill pill-snow" id="welcome-snow-toggle" type="button">SALJU: ON</button>
-        </div>
-      </div>
+        <span class="studio-tip">Klik foto di kiri jika ingin foto ulang 1 pose saja!</span>
+      </header>
 
-      <div class="welcome-top-row">
-        <!-- Left: Live Camera Box -->
-        <div class="welcome-camera-box">
-          <div class="box-badge">
-            <span class="badge-dot"></span>
-            <span>KAMERA LIVE NATAL</span>
-            <span class="holly-inline" aria-hidden="true"></span>
+      <div class="studio-body">
+        <!-- LEFT: LIVE INTERACTIVE 3-PHOTO STRIP PREVIEW (Click any slot to retake!) -->
+        <div class="live-strip-stage">
+          <div class="live-strip-canvas" id="live-strip-canvas">
+            <div class="strip-slot-layer">
+              <button type="button" class="strip-slot-btn" data-retake-slot="0" title="Klik untuk foto ulang Pose 1">
+                <img id="studio-slot-img-0" alt="Pose 1">
+                <span class="slot-retake-overlay">FOTO ULANG POSE 1</span>
+              </button>
+              <button type="button" class="strip-slot-btn" data-retake-slot="1" title="Klik untuk foto ulang Pose 2">
+                <img id="studio-slot-img-1" alt="Pose 2">
+                <span class="slot-retake-overlay">FOTO ULANG POSE 2</span>
+              </button>
+              <button type="button" class="strip-slot-btn" data-retake-slot="2" title="Klik untuk foto ulang Pose 3">
+                <img id="studio-slot-img-2" alt="Pose 3">
+                <span class="slot-retake-overlay">FOTO ULANG POSE 3</span>
+              </button>
+            </div>
+            <!-- Selected Christmas PNG Frame layered directly over the 3 photos! -->
+            <img id="live-strip-frame-overlay" class="strip-frame-overlay" src="{{ frames[0].url if frames else '' }}" alt="Frame Natal">
           </div>
-          <div class="welcome-camera-frame" id="welcome-camera-frame">
-            <video id="camera" autoplay playsinline muted></video>
-            <div class="welcome-camera-placeholder" id="welcome-camera-placeholder">
-              <div class="placeholder-tree-icon" aria-hidden="true">
-                <svg viewBox="0 0 64 64" width="54" height="54"><polygon points="32,6 14,30 22,30 10,50 54,50 42,30 50,30" fill="#16a34a" stroke="#fff" stroke-width="2"/><rect x="28" y="50" width="8" height="9" fill="#92400e"/><circle cx="32" cy="8" r="4" fill="#fde047"/></svg>
+          <p class="live-strip-hint">Preview langsung &middot; Klik slot foto mana saja untuk <b>Retake 1 Pose</b></p>
+        </div>
+
+        <!-- RIGHT: FRAME + STYLE + PIXORA ENGINE + OPTIONAL NAME/EMAIL + PRINT/QR CTA -->
+        <div class="studio-controls">
+          <!-- 1. Frame Picker -->
+          <div class="studio-panel-card">
+            <div class="panel-card-head">
+              <span class="panel-step">01</span>
+              <strong>PILIH FRAME NATAL</strong>
+              <small>MERAH &middot; PUTIH &middot; HIJAU</small>
+            </div>
+            <div class="studio-frame-grid" id="studio-frame-grid">
+              {% for frame in frames %}
+              <button type="button" class="studio-frame-btn {{ 'selected' if loop.first else '' }}" data-frame-id="{{ frame.id }}" data-frame-url="{{ frame.url }}">
+                <img src="{{ frame.url }}" alt="{{ frame.label }}" loading="lazy">
+                <span>{{ frame.label }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- 2. Engine + Christmas Look -->
+          <div class="studio-panel-card">
+            <div class="panel-card-head">
+              <span class="panel-step">02</span>
+              <strong>GAYA &amp; ENGINE RENDER</strong>
+              <div class="mini-engine-toggle" id="studio-engine-toggle">
+                <button type="button" class="mini-eng-btn active" data-engine="filter">Filter Cepat</button>
+                <button type="button" class="mini-eng-btn" data-engine="ai">Pixora AI</button>
               </div>
-              <strong id="camera-status-title">Menyiapkan Kamera Natal...</strong>
-              <span id="camera-status-message">Izinkan akses kamera di browser untuk mulai berpose, atau gunakan fitur unggah foto di layar berikutnya.</span>
-              <button id="camera-retry" class="camera-retry-btn" type="button" hidden>Coba Buka Kamera Lagi</button>
             </div>
-            <span class="frame-corner corner-tl"></span>
-            <span class="frame-corner corner-tr"></span>
-            <span class="frame-corner corner-bl"></span>
-            <span class="frame-corner corner-br"></span>
+            <div class="studio-style-grid" id="studio-style-grid">
+              {% for style in styles %}
+              <button
+                type="button"
+                class="studio-style-pill {{ 'selected' if loop.first else '' }}"
+                data-style="{{ style.id }}"
+                data-name="{{ style.name }}"
+                data-filter="{{ style.css_filter }}">
+                <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=2" alt="{{ style.name }}">
+                <div>
+                  <strong>{{ style.name }}</strong>
+                  <small>{{ style.mood }}</small>
+                </div>
+              </button>
+              {% endfor %}
+            </div>
           </div>
+
+          <!-- 3. Optional Guest Name & Email for Google Drive -->
+          <div class="studio-panel-card studio-guest-row">
+            <label class="studio-field">
+              <span>NAMA FOLDER DRIVE (OPSIONAL)</span>
+              <input id="studio-guest-name" type="text" maxlength="32" placeholder="Contoh: Keluarga Putra">
+            </label>
+            <label class="studio-field">
+              <span>EMAIL (OPSIONAL &mdash; KIRIM LINK DRIVE)</span>
+              <input id="studio-guest-email" type="email" maxlength="96" placeholder="nama@gmail.com">
+            </label>
+          </div>
+
+          <!-- Final Process & Upload CTA -->
+          <button type="button" class="primary-christmas-cta" id="btn-generate-final">
+            <span>SIMPAN KE GOOGLE DRIVE &amp; BUAT QR CODE</span>
+            <span class="cta-arrow">&rarr;</span>
+          </button>
         </div>
-
-        <!-- Right: Festive Greeting + Name/Email + Touch Keyboard -->
-        <div class="welcome-sidebar">
-          <div class="sidebar-card christmas-hero-card">
-            <div class="hero-card-copy">
-              <span class="hero-eyebrow">MERRY CHRISTMAS 2026</span>
-              <h1>Abadikan Momen <em>Hangat Natalmu!</em></h1>
-              <p>Ambil 5 pose ceria, pilih 3 foto terbaik untuk photostrip Natal, lalu scan QR Google Drive untuk langsung simpan ke HP.</p>
-            </div>
-            <div class="hero-mini-tree" aria-hidden="true">
-              <svg viewBox="0 0 90 110" width="76" height="92">
-                <rect x="38" y="88" width="14" height="16" rx="2" fill="#78350f"/>
-                <polygon points="45,14 20,50 30,50 12,88 78,88 60,50 70,50" fill="#166534"/>
-                <polygon points="45,14 45,88 78,88 60,50 70,50" fill="#15803d"/>
-                <circle cx="38" cy="46" r="4" fill="#ef4444" class="twinkle t1"/>
-                <circle cx="52" cy="56" r="4" fill="#fde047" class="twinkle t2"/>
-                <circle cx="34" cy="72" r="4.5" fill="#ffffff" class="twinkle t3"/>
-                <circle cx="56" cy="74" r="4.5" fill="#ef4444" class="twinkle t1"/>
-                <polygon points="45,4 48,11 55,12 50,16 51,23 45,19 39,23 40,16 35,12 42,11" fill="#fde047" class="tree-star"/>
-              </svg>
-            </div>
-          </div>
-
-          <!-- Inputs -->
-          <div class="sidebar-card input-name-card">
-            <div class="welcome-input-group">
-              <label for="guest-name" class="card-label">NAMA TAMU / KELOMPOK</label>
-              <input id="guest-name" name="guest_name" type="text" maxlength="32" autocomplete="off" value="Sobat Natal" placeholder="Ketik namamu..." required>
-            </div>
-            <div class="welcome-input-group">
-              <label for="guest-email" class="card-label">EMAIL GOOGLE (OPSIONAL &mdash; KIRIM LINK DRIVE)</label>
-              <input id="guest-email" name="guest_email" type="email" maxlength="96" autocomplete="email" placeholder="nama@gmail.com">
-            </div>
-          </div>
-
-          <!-- Virtual Touch Keyboard (like Pixora Kiosk) -->
-          <div class="welcome-keyboard-row">
-            <div id="virtual-keyboard" class="virtual-keyboard" aria-label="Keyboard layar sentuh"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bottom Big CTA -->
-      <div class="welcome-bottom-row">
-        <button class="done-bar-button" id="name-done" type="button">
-          <span>MASUK STUDIO NATAL</span>
-          <span class="btn-arrow">&rarr;</span>
-        </button>
       </div>
     </div>
   </section>
 
-  <!-- SCREEN 2: BOOTH / CAPTURE + PICKER + RESULT -->
-  <main class="screen-view photobooth-app" id="photobooth-app" hidden>
-    <div class="screen-container booth-container">
+  <!-- ======================================================================= -->
+  <!-- STAGE 3: CELEBRATION RESULT & INSTANT HERO GOOGLE DRIVE QR CODE         -->
+  <!-- ======================================================================= -->
+  <section class="stage-view result-stage" id="result-stage" hidden>
+    <div class="result-shell">
       <div class="candy-stripe-top" aria-hidden="true"></div>
 
-      <!-- Topbar -->
-      <header class="booth-topbar">
-        <div class="brand">
-          <button class="back-home-btn" id="btn-back-welcome" type="button" title="Kembali ke layar awal">&larr;</button>
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><polygon points="12,2 5,12 9,12 4,20 20,20 15,12 19,12" fill="#166534" stroke="#ffffff" stroke-width="1.5"/><rect x="10.5" y="20" width="3" height="3" fill="#fde047"/></svg>
-          </span>
-          <span class="brand-text"><b>CHRISTMAS</b> BOOTH</span>
+      <header class="result-header">
+        <div>
+          <span class="studio-eyebrow">SELAMAT NATAL 2026 &middot; HASIL SIAP DIUNDUH</span>
+          <h2>Kado Foto Natalmu <em>Sudah Jadi!</em></h2>
         </div>
-
-        <div class="topbar-center">
-          <span class="guest-greeting" id="guest-greeting">Selamat Natal, Sobat Natal!</span>
-        </div>
-
-        <div class="topbar-right">
-          <button class="topbar-pill" id="sfx-toggle-btn" type="button">SFX: ON</button>
-          <button class="topbar-pill" id="snow-toggle-btn" type="button">SALJU: ON</button>
-          <span class="top-tag">EDISI NATAL 2026</span>
-        </div>
+        <button class="new-session-btn" id="btn-new-session" type="button">
+          <span>FOTO LAGI (SESI BARU)</span>
+          <span>&rarr;</span>
+        </button>
       </header>
 
-      <!-- 3-Column Studio Grid -->
-      <section class="booth-grid" id="booth-grid" aria-label="Studio Photobooth Natal">
-        <!-- Column 1: CARA PAKAI + Animated Tree Accent -->
-        <aside class="flow-column">
-          <div class="column-header">
-            <h3>CARA PAKAI</h3>
-            <span class="col-tag">4 LANGKAH</span>
-          </div>
-          <div class="flow-steps">
-            <div class="flow-card">
-              <span class="flow-number">1</span>
-              <div class="flow-text">
-                <strong>Atur Posisi</strong>
-                <p>Berdiri rapi di depan kamera dengan senyum Natal terbaikmu.</p>
-              </div>
-            </div>
-            <div class="flow-card highlight">
-              <span class="flow-number">2</span>
-              <div class="flow-text">
-                <strong>Pilih Gaya Natal</strong>
-                <p>Pilih nuansa warna &amp; efek salju di sisi kanan.</p>
-              </div>
-            </div>
-            <div class="flow-card">
-              <span class="flow-number">3</span>
-              <div class="flow-text">
-                <strong>Ambil 5 Foto</strong>
-                <p>Klik tombol potret, ikuti hitung mundur 3-2-1 otomatis.</p>
-              </div>
-            </div>
-            <div class="flow-card">
-              <span class="flow-number">4</span>
-              <div class="flow-text">
-                <strong>Pilih 3 &amp; Scan QR</strong>
-                <p>Pilih 3 foto + frame Natal, lalu scan QR Google Drive.</p>
-              </div>
-            </div>
+      <div class="result-split">
+        <!-- LEFT: Large Showcase with Tabs (Photostrip / GIF Salju / Story 1080x1920) -->
+        <div class="result-showcase-card">
+          <div class="showcase-tabs" id="showcase-tabs">
+            <button type="button" class="tab-btn active" data-tab="frame">PHOTOSTRIP NATAL</button>
+            <button type="button" class="tab-btn" data-tab="gif">GIF SALJU</button>
+            <button type="button" class="tab-btn" data-tab="story">STORY 1080&times;1920</button>
           </div>
 
-          <div class="flow-tree-banner">
-            <svg viewBox="0 0 80 96" width="54" height="64" aria-hidden="true">
-              <rect x="34" y="76" width="12" height="14" rx="2" fill="#78350f"/>
-              <polygon points="40,12 18,44 27,44 10,76 70,76 53,44 62,44" fill="#166534"/>
-              <polygon points="40,12 40,76 70,76 53,44 62,44" fill="#15803d"/>
-              <circle cx="34" cy="40" r="3.8" fill="#ef4444" class="twinkle t1"/>
-              <circle cx="48" cy="48" r="3.8" fill="#fde047" class="twinkle t2"/>
-              <circle cx="28" cy="64" r="4" fill="#ffffff" class="twinkle t3"/>
-              <circle cx="52" cy="64" r="4" fill="#ef4444" class="twinkle t1"/>
-              <polygon points="40,3 43,10 50,11 45,15 46,21 40,17 34,21 35,15 30,11 37,10" fill="#fde047" class="tree-star"/>
-            </svg>
-            <div>
-              <strong>Damai &amp; Sukacita Natal</strong>
-              <span>Semua hasil otomatis siap unduh via QR Code!</span>
-            </div>
-          </div>
-        </aside>
-
-        <!-- Column 2: LIVE CAMERA VIEWPORT + ACTION BAR -->
-        <section class="camera-column" id="camera-column">
-          <div class="camera-viewport" id="camera-frame">
-            <img id="upload-preview" alt="Preview foto" hidden>
-            <span class="camera-flash" id="camera-flash" aria-hidden="true"></span>
-            <div class="camera-placeholder" id="camera-placeholder">
-              <strong>Ruang Kamera Natal</strong>
-              <span>Menunggu akses kamera atau unggah 5 foto dari perangkat</span>
-            </div>
-            <!-- Live style pill badge inside viewport -->
-            <div class="viewport-style-badge" id="viewport-style-badge">GAYA: CLASSIC NOEL</div>
-            <span class="frame-corner corner-tl"></span>
-            <span class="frame-corner corner-tr"></span>
-            <span class="frame-corner corner-bl"></span>
-            <span class="frame-corner corner-br"></span>
-            <span class="countdown" id="countdown" hidden></span>
+          <div class="showcase-viewport">
+            <img id="result-active-img" src="" alt="Hasil Christmas Photobooth">
           </div>
 
-          <!-- Shot Status & Controls -->
-          <div class="camera-controls-bar">
-            <div class="shot-status-pill">
-              <span class="shot-status-label">JEPRETAN</span>
-              <span class="shot-status-counter" id="shot-counter">0 / 5</span>
-            </div>
-
-            <button class="capture-start-btn" id="btn-start-capture" type="button">
-              <span class="shutter-ring"></span>
-              <span>MULAI AMBIL 5 FOTO</span>
-            </button>
-
-            <button class="upload-fallback-btn" id="btn-upload-photos" type="button" title="Unggah 5 foto dari galeri / komputer">
-              <span>UNGGAH 5 FOTO</span>
-            </button>
+          <div class="showcase-download-bar">
+            <a id="btn-download-active" class="dl-btn dl-btn-primary" href="#" download="christmas-frame.jpg">UNDUH PHOTOSTRIP</a>
+            <a id="btn-download-zip" class="dl-btn dl-btn-outline" href="#" download="christmas-semua-foto.zip">UNDUH SEMUA (.ZIP)</a>
           </div>
-
-          <canvas id="capture-canvas" hidden></canvas>
-          <input id="photo-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-        </section>
-
-        <!-- Column 3: PILIH GAYA NATAL (2x4 Grid) -->
-        <aside class="style-column">
-          <div class="column-header">
-            <h3>GAYA NATAL</h3>
-            <span class="style-subhint">Klik untuk preview</span>
-          </div>
-          <div class="style-grid" id="style-grid">
-            {% for style in styles %}
-            <button
-              class="style-card {{ 'selected' if loop.first else '' }}"
-              type="button"
-              data-style="{{ style.id }}"
-              data-name="{{ style.name }}"
-              data-filter="{{ style.css_filter }}"
-              aria-pressed="{{ 'true' if loop.first else 'false' }}">
-              <div class="style-thumb">
-                <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=1" alt="{{ style.name }}" loading="lazy">
-                <span class="check-badge">&#10003;</span>
-              </div>
-              <span class="style-name">{{ style.name }}</span>
-              <span class="style-mood">{{ style.mood }}</span>
-            </button>
-            {% endfor %}
-          </div>
-        </aside>
-      </section>
-
-      <!-- Sub-Screen: PHOTO & FRAME PICKER (PILIH 3 FOTO + PILIH FRAME NATAL) -->
-      <section class="capture-picker" id="capture-picker" hidden aria-live="polite">
-        <div class="picker-header">
-          <div>
-            <h2>PILIH 3 FOTO TERBAIK &amp; FRAME NATAL</h2>
-            <p>Pilih 3 dari 5 foto untuk dicetak ke photostrip Natal. Urutan klik = urutan dari atas ke bawah.</p>
-          </div>
-          <div class="picker-header-right">
-            <button class="retake-btn" id="btn-retake" type="button">&larr; FOTO ULANG</button>
-            <span class="selection-count-badge" id="selection-count">0 / 3 DIPILIH</span>
-          </div>
+          <p class="result-note-bar" id="result-engine-note" hidden></p>
         </div>
 
-        <div class="capture-grid" id="capture-grid"></div>
+        <!-- RIGHT: Giant Instant Google Drive QR Code Card -->
+        <div class="result-qr-hero-card">
+          <span class="qr-hero-badge" id="qr-hero-badge">GOOGLE DRIVE &middot; SCAN QR</span>
+          <h3>Scan QR di Ponselmu</h3>
+          <p class="qr-hero-sub" id="qr-hero-sub">Arahkan kamera HP untuk langsung membuka folder Google Drive berisi Photostrip, GIF Salju &amp; Story Natal.</p>
 
-        <div class="frame-picker-section" id="frame-picker-section">
-          <div class="frame-picker-header">
-            <span class="frame-picker-title">PILIH TEMPLATE FRAME NATAL <small>MERAH &middot; PUTIH &middot; HIJAU</small></span>
-            <span class="frame-picker-hint">Tambahkan PNG frame sendiri di folder <code>frame/Natal/</code></span>
-          </div>
-          <div class="frame-picker-grid" id="frame-picker-grid"></div>
-        </div>
-
-        <div class="picker-actions">
-          <button class="done-bar-button confirm-selection" id="confirm-selection" type="button" disabled>
-            <span>PILIH TEPAT 3 FOTO (0/3)</span>
-            <span class="btn-arrow">&rarr;</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- Sub-Screen: RESULT SECTION + GOOGLE DRIVE QR CODE -->
-      <section class="result-section" id="result-section" hidden aria-live="polite">
-        <div class="result-title">
-          <div class="result-title-left">
-            <p class="result-eyebrow">MOMEN NATALMU SUDAH SIAP</p>
-            <h2>Selamat Natal, <em id="result-guest-name">Sobat Natal!</em></h2>
-            <p class="result-email-banner" id="result-email-banner" hidden></p>
-          </div>
-          <div class="desktop-late-email-box" id="desktop-late-email-box">
-            <span class="late-email-label">KIRIM LINK GOOGLE DRIVE KE EMAIL:</span>
-            <div class="late-email-form">
-              <input id="result-guest-email" type="email" maxlength="96" autocomplete="email" placeholder="nama@gmail.com">
-              <button id="btn-send-result-email" class="late-email-send-btn" type="button">KIRIM</button>
+          <div class="qr-hero-frame-box">
+            <div class="qr-spinner-wrap" id="qr-hero-loading">
+              <div class="qr-spinner"></div>
+              <span>Mengunggah ke Google Drive...</span>
             </div>
+            <img id="qr-hero-img" src="" alt="QR Code Google Drive" hidden>
+          </div>
+
+          <a id="qr-hero-link" class="qr-hero-link" href="#" target="_blank" rel="noopener" hidden>Buka Folder Google Drive &nearr;</a>
+          <p class="qr-hero-alert" id="qr-hero-alert" hidden></p>
+          <button id="btn-retry-drive" class="retry-drive-btn" type="button" hidden>COBA UNGGAH GOOGLE DRIVE LAGI</button>
+
+          <!-- Optional Send Link to Email -->
+          <div class="result-email-card">
+            <label for="result-late-email">KIRIM TAUTAN GOOGLE DRIVE KE EMAIL:</label>
+            <div class="result-email-form">
+              <input id="result-late-email" type="email" maxlength="96" placeholder="nama@gmail.com">
+              <button id="btn-send-email" type="button">KIRIM</button>
+            </div>
+            <span class="email-sent-status" id="email-sent-status" hidden></span>
           </div>
         </div>
-
-        <div class="deliverables-grid">
-          <article class="deliverable-card deliverable-card--strip">
-            <div class="deliverable-media frame-preview">
-              <img id="frame-image" alt="Photostrip Natal">
-            </div>
-            <p class="deliverable-label">PHOTOSTRIP NATAL &middot; 3 FOTO</p>
-            <a id="frame-download-btn" class="deliverable-download-btn" href="#" download="christmas-frame.jpg">UNDUH PHOTOSTRIP</a>
-          </article>
-
-          <article class="deliverable-card deliverable-card--landscape">
-            <div class="deliverable-media gif-preview">
-              <img id="gif-image" alt="GIF Animasi Salju">
-            </div>
-            <p class="deliverable-label">GIF ANIMASI &middot; SALJU NATAL</p>
-            <a id="gif-download-btn" class="deliverable-download-btn" href="#" download="christmas-loop.gif">UNDUH GIF</a>
-          </article>
-
-          <article class="deliverable-card deliverable-card--strip">
-            <div class="deliverable-media frame-preview">
-              <img id="story-image" alt="Story Natal 1080x1920">
-            </div>
-            <p class="deliverable-label">STORY NATAL &middot; 1080&times;1920</p>
-            <a id="story-download-btn" class="deliverable-download-btn" href="#" download="christmas-story.jpg">UNDUH STORY</a>
-          </article>
-
-          <article class="deliverable-card desktop-inline-qr-card" id="desktop-inline-qr-card">
-            <div class="deliverable-media qr-inline-preview">
-              <div class="qr-inline-box">
-                <div class="qr-inline-loading" id="inline-qr-loading">
-                  <div class="qr-spinner"></div>
-                  <span>Menyiapkan QR Code...</span>
-                </div>
-                <img id="inline-qr-img" alt="QR Code Google Drive" hidden>
-                <p class="qr-inline-caption" id="inline-qr-caption" hidden>Scan pakai kamera HP</p>
-              </div>
-            </div>
-            <p class="deliverable-label" id="inline-qr-label">SCAN QR &middot; GOOGLE DRIVE</p>
-            <button id="inline-qr-zoom-btn" class="deliverable-download-btn qr-zoom-btn" type="button">PERBESAR QR CODE</button>
-          </article>
-        </div>
-
-        <div class="download-all-container">
-          <button id="btn-upload-drive" class="download-btn-drive" type="button">
-            <span>QR CODE GOOGLE DRIVE</span>
-          </button>
-          <a id="zip-download-btn" class="download-btn-zip" href="#" download="christmas-semua-foto.zip">
-            <span>UNDUH SEMUA (.ZIP)</span>
-          </a>
-          <button class="restart-btn" id="start-over" type="button">
-            <span>FOTO LAGI &rarr;</span>
-          </button>
-        </div>
-
-        <div class="result-footer-meta">
-          <span>GAYA NATAL: <strong id="result-style-name">&mdash;</strong></span>
-          <a id="result-drive-link" href="#" target="_blank" rel="noopener" hidden>Buka Folder Google Drive &nearr;</a>
-        </div>
-      </section>
+      </div>
     </div>
-  </main>
+  </section>
 
-  <!-- PROCESSING MODAL -->
-  <div class="processing-modal" id="processing" hidden>
-    <div class="processing-card">
+  <!-- PROCESSING LOADER MODAL -->
+  <div class="modal-backdrop" id="processing-modal" hidden>
+    <div class="modal-card processing-card">
       <div class="processing-tree-loader" aria-hidden="true">
         <svg viewBox="0 0 90 110" width="84" height="102">
           <rect x="38" y="88" width="14" height="16" rx="2" fill="#78350f"/>
@@ -491,133 +406,83 @@
           <polygon points="45,4 48,11 55,12 50,16 51,23 45,19 39,23 40,16 35,12 42,11" fill="#fde047" class="tree-star"/>
         </svg>
       </div>
-      <p class="processing-eyebrow">MENYIAPKAN KADO NATALMU</p>
-      <h2>Sedang meracik<br><em>Photostrip &amp; Salju...</em></h2>
+      <span class="studio-eyebrow">MERACIK KADO NATALMU</span>
+      <h2>Sebentar ya, sedang<br><em>menyusun &amp; unggah...</em></h2>
       <div class="progress-track">
         <div class="progress-bar" id="progress-bar"></div>
       </div>
       <div class="progress-meta">
-        <span id="processing-phase">Menyiapkan foto...</span>
+        <span id="processing-phase">Memproses 3 foto Natal...</span>
         <strong id="processing-pct">0%</strong>
       </div>
     </div>
   </div>
 
-  <!-- QR CODE MODAL -->
-  <div class="qr-modal" id="qr-modal" hidden>
-    <div class="qr-modal-card">
-      <button class="qr-close-btn" id="qr-close" type="button" aria-label="Tutup">&times;</button>
-      <div class="qr-header">
-        <span class="qr-eyebrow" id="qr-mode-badge">GOOGLE DRIVE &middot; SCAN QR</span>
-        <h2>Simpan Foto <em>Natalmu!</em></h2>
-        <p id="qr-subtitle">Arahkan kamera ponsel ke QR Code di bawah untuk mengunduh semua foto.</p>
-      </div>
+  <!-- ADMIN CONFIG MODAL (Pixora API & Google Drive) -->
+  <div class="modal-backdrop" id="admin-modal" hidden>
+    <div class="modal-card admin-modal-card">
+      <button class="modal-close-btn" id="admin-close-btn" type="button" aria-label="Tutup">&times;</button>
+      <span class="studio-eyebrow">PIXORA API &middot; PANEL ADMIN</span>
+      <h2>Pengaturan API &amp; Google Drive</h2>
+      <p class="modal-sub">Tersinkron otomatis dengan API Pixora. Ubah di sini jika ingin menimpa URL Google Drive atau AI secara manual.</p>
 
-      <div class="qr-panel-body">
-        <div class="qr-spinner-wrap" id="qr-drive-loading">
-          <div class="qr-spinner"></div>
-          <span>Mengunggah ke Google Drive...</span>
-        </div>
-
-        <div class="qr-image-wrap" id="qr-drive-image-wrap" hidden>
-          <div class="qr-frame-festive">
-            <img id="qr-drive-img" src="" alt="QR Code Google Drive">
-          </div>
-          <span class="qr-scan-hint" id="qr-scan-hint">Scan QR untuk membuka folder Google Drive</span>
-          <a id="qr-direct-link" class="qr-open-link" href="#" target="_blank" rel="noopener" hidden>Buka Tautan di Browser &nearr;</a>
-        </div>
-
-        <div class="qr-info-alert" id="qr-setup-notice" hidden>
-          <strong>Info Pengelola Booth:</strong>
-          <span id="qr-setup-text">Google Drive belum dihubungkan, jadi QR di atas menggunakan tautan Wi-Fi lokal. Klik <b>ADMIN</b> di pojok kiri atas untuk mengisi <code>GAS_WEBHOOK_URL</code> atau <code>GDRIVE_FOLDER_ID</code>.</span>
-        </div>
-
-        <div class="qr-info-alert is-error" id="qr-drive-error" role="alert" hidden></div>
-      </div>
-
-      <div class="qr-actions">
-        <button id="qr-retry-drive" type="button" class="btn-secondary-modal" hidden>COBA UPLOAD DRIVE LAGI</button>
-        <button id="qr-take-again" type="button" class="btn-open-drive">
-          <span>FOTO LAGI</span>
-          <span class="btn-arrow">&rarr;</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ADMIN CONFIG MODAL -->
-  <div class="admin-modal" id="admin-modal" hidden>
-    <div class="admin-modal-card">
-      <button class="qr-close-btn" id="admin-close-btn" type="button" aria-label="Tutup">&times;</button>
-      <div class="admin-header">
-        <span class="admin-eyebrow">CHRISTMAS PHOTOBOOTH &middot; PANEL ADMIN</span>
-        <h2>Pengaturan Google Drive &amp; Email</h2>
-        <p>Hubungkan Google Drive agar foto tamu otomatis terunggah dan menghasilkan QR Code Google Drive di akhir sesi.</p>
-      </div>
-
-      <!-- PIN Gate -->
-      <div id="admin-pin-gate" class="admin-pin-gate">
-        <label class="admin-field">
+      <div id="admin-pin-gate" class="admin-stack">
+        <label class="studio-field">
           <span>MASUKKAN PIN ADMIN (DEFAULT: 1225)</span>
-          <input id="admin-pin-input" type="password" inputmode="numeric" placeholder="1225" autocomplete="off">
+          <input id="admin-pin-input" type="password" inputmode="numeric" placeholder="1225">
         </label>
-        <button id="admin-pin-submit" class="done-bar-button" type="button">
+        <button id="admin-pin-submit" class="primary-christmas-cta" type="button">
           <span>BUKA PANEL ADMIN</span>
-          <span class="btn-arrow">&rarr;</span>
+          <span>&rarr;</span>
         </button>
         <p id="admin-pin-error" class="admin-error-msg" hidden></p>
       </div>
 
-      <!-- Config Form -->
-      <form id="admin-config-form" class="admin-form" hidden>
-        <div class="admin-status-box" id="admin-drive-status-box">
-          Status Google Drive: <strong id="admin-drive-status-text">&mdash;</strong>
+      <form id="admin-config-form" class="admin-stack" hidden>
+        <div class="admin-status-grid">
+          <div class="admin-status-chip">Drive: <strong id="admin-drive-status-text">&mdash;</strong></div>
+          <div class="admin-status-chip">Pixora AI: <strong id="admin-ai-status-text">&mdash;</strong></div>
         </div>
 
-        <label class="admin-field">
-          <span>GOOGLE APPS SCRIPT WEBHOOK URL (PALING MUDAH &amp; COCOK VERCEL)</span>
+        <label class="studio-field">
+          <span>GOOGLE APPS SCRIPT WEBHOOK URL (GAS_WEBHOOK_URL)</span>
           <input id="admin-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-          <small>Salin script siap pakai dari <code>docs/google_apps_script.gs</code>, deploy sebagai Web App (Anyone), lalu tempel URL-nya di sini.</small>
         </label>
 
-        <label class="admin-field">
-          <span>GOOGLE DRIVE FOLDER ID (UNTUK OAUTH ATAU SUBFOLDER GAS)</span>
-          <input id="admin-folder-id" type="text" placeholder="Contoh: 1UGrNGDPlzmXrKb9IHTIW5jhSZ_G0kbUC">
+        <label class="studio-field">
+          <span>GOOGLE DRIVE FOLDER ID</span>
+          <input id="admin-folder-id" type="text" placeholder="1UGrNGDPlzmXrKb9IHTIW5jhSZ_G0kbUC">
         </label>
 
-        <label class="admin-field">
-          <span>FOLDER FRAME GOOGLE DRIVE (OPSIONAL &mdash; SINKRONISASI FRAME NATAL)</span>
-          <input id="admin-frame-folder-id" type="text" placeholder="ID folder publik berisi PNG frame 3-slot">
+        <label class="studio-field">
+          <span>PIXORA BIFROST AI URL</span>
+          <input id="admin-bifrost-url" type="url" placeholder="https://bifrost.hcm-lab.id/v1/chat/completions">
         </label>
 
-        <div class="admin-field-row">
-          <label class="admin-field">
-            <span>SMTP EMAIL PENGIRIM (OPSIONAL)</span>
-            <input id="admin-smtp-user" type="email" placeholder="emailbooth@gmail.com">
-          </label>
-          <label class="admin-field">
-            <span>SMTP APP PASSWORD</span>
-            <input id="admin-smtp-pass" type="password" placeholder="Kosongkan jika tidak diubah">
-          </label>
-        </div>
+        <label class="studio-field">
+          <span>PIXORA COLAB AI URL (OPSIONAL)</span>
+          <input id="admin-colab-url" type="url" placeholder="https://....trycloudflare.com/v1/chat/completions">
+        </label>
 
-        <div class="admin-form-actions">
-          <button id="admin-save-btn" type="submit" class="done-bar-button">
-            <span>SIMPAN PENGATURAN</span>
-            <span class="btn-arrow">&rarr;</span>
-          </button>
-        </div>
+        <button type="submit" class="primary-christmas-cta">
+          <span>SIMPAN PENGATURAN</span>
+          <span>&rarr;</span>
+        </button>
       </form>
     </div>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Hidden Utilities -->
+  <canvas id="capture-canvas" hidden></canvas>
+  <input id="photo-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script>
     window.CHRISTMAS_FRAMES = {{ frames | tojson }};
+    window.CHRISTMAS_STYLES = {{ styles | tojson }};
     window.CHRISTMAS_DRIVE_STATUS = {{ drive_status | tojson }};
+    window.CHRISTMAS_AI_STATUS = {{ ai_status | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='1') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='2') }}"></script>
 </body>
 </html>
