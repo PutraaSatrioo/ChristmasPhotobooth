@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#991b1b">
+  <title>Unduh Foto Natal &mdash; {{ guest_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: linear-gradient(160deg, #8b151c 0%, #b91c1c 45%, #7f1d1d 100%);
+      color: #fff;
+      padding: 20px 16px 40px;
+    }
+    .card {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #fffdfb;
+      color: #2b1315;
+      border-radius: 24px;
+      padding: 24px 20px;
+      box-shadow: 0 24px 60px rgba(45, 5, 10, 0.35);
+      border: 3px solid rgba(254, 240, 138, 0.7);
+      text-align: center;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #166534;
+      text-transform: uppercase;
+      margin: 0 0 6px;
+    }
+    h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 28px;
+      color: #991b1b;
+      margin: 0 0 6px;
+    }
+    .sub { font-size: 14px; color: #6b4246; margin: 0 0 20px; }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .media-box {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .media-box img {
+      width: 100%;
+      max-height: 460px;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+      margin: 0 auto 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      margin-top: 8px;
+      transition: transform 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-red { background: #b91c1c; color: #fff; }
+    .btn-green { background: #166534; color: #fff; }
+    .btn-outline { background: #fff; color: #991b1b; border: 2px solid #b91c1c; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p class="eyebrow">Christmas Photobooth 2026</p>
+    <h1>Selamat Natal, {{ guest_name }}!</h1>
+    <p class="sub">Gaya: <strong>{{ style_name }}</strong> &middot; Simpan semua foto Natalmu langsung ke galeri HP.</p>
+
+    {% if drive_url %}
+    <a class="btn btn-green" href="{{ drive_url }}" target="_blank" rel="noopener">BUKA FOLDER GOOGLE DRIVE</a>
+    {% endif %}
+
+    <div class="preview-grid">
+      <div class="media-box">
+        <img src="/results/{{ job_id }}/christmas-frame.jpg" alt="Photostrip Natal">
+        <a class="btn btn-red" href="/results/{{ job_id }}/christmas-frame.jpg" download="christmas-frame.jpg">UNDUH PHOTOSTRIP NATAL</a>
+      </div>
+      <div class="media-box">
+        <img src="/results/{{ job_id }}/christmas-loop.gif" alt="GIF Animasi Salju">
+        <a class="btn btn-red" href="/results/{{ job_id }}/christmas-loop.gif" download="christmas-loop.gif">UNDUH GIF ANIMASI SALJU</a>
+      </div>
+      <div class="media-box">
+        <img src="/results/{{ job_id }}/christmas-story.jpg" alt="Story Natal 1080x1920">
+        <a class="btn btn-green" href="/results/{{ job_id }}/christmas-story.jpg" download="christmas-story.jpg">UNDUH STORY (IG / WA)</a>
+      </div>
+    </div>
+
+    <a class="btn btn-outline" href="/results/{{ job_id }}/christmas-semua-foto.zip" download="christmas-semua-foto.zip">UNDUH SEMUA FOTO (.ZIP)</a>
+  </div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+.env
+.runtime_config.json
+client_secret.json
+token.json
+gdrive_config.json
+data/photobooth/
+.DS_Store
+Thumbs.db
