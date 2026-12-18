@@ -910,23 +910,190 @@ def _make_story_1080x1920(frame_img):
     return canvas.convert('RGB')
 
 
+def _draw_gif_star(draw, cx, cy, r, fill, points=5, rotation_deg=0):
+    pts = []
+    inner_r = r * (0.44 if points == 5 else 0.30)
+    step = 180.0 / points
+    for i in range(points * 2):
+        ang = math.radians(i * step - 90 + rotation_deg)
+        rad = r if i % 2 == 0 else inner_r
+        pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+    draw.polygon(pts, fill=fill)
+
+
+def _draw_gif_holly(draw, cx, cy, scale=1.0):
+    for ang, col in [(-34, (22, 128, 61, 245)), (32, (16, 94, 46, 245))]:
+        rad = math.radians(ang)
+        pts = []
+        for dx, dy in [(0, 0), (10, -7), (24, -6), (32, 0), (24, 6), (10, 7)]:
+            rx = dx * math.cos(rad) - dy * math.sin(rad)
+            ry = dx * math.sin(rad) + dy * math.cos(rad)
+            pts.append((cx + rx * scale, cy + ry * scale))
+        draw.polygon(pts, fill=col)
+    for bx, by in [(0, 0), (-5, 5), (5, 5)]:
+        br = 4.5 * scale
+        draw.ellipse([cx + bx * scale - br, cy + by * scale - br,
+                      cx + bx * scale + br, cy + by * scale + br], fill=(220, 38, 38, 255))
+
+
+def _draw_gif_mini_tree(draw, cx, bottom_y, h, tick=0):
+    # Trunk
+    tw = h * 0.16
+    draw.rectangle([cx - tw / 2, bottom_y - h * 0.16, cx + tw / 2, bottom_y], fill=(112, 60, 30, 255))
+    # 3 pine layers
+    for yb, yt, hw in [(0.14, 0.48, 0.42), (0.38, 0.72, 0.32), (0.60, 0.92, 0.22)]:
+        y1, y2, half = bottom_y - h * yb, bottom_y - h * yt, h * hw
+        draw.polygon([(cx, y2), (cx - half, y1), (cx + half, y1)], fill=(20, 96, 50, 255))
+        draw.polygon([(cx, y2), (cx, y1), (cx + half * 0.85, y1)], fill=(28, 130, 68, 255))
+    # Pulsing golden star on top
+    star_r = h * (0.125 if tick % 2 == 0 else 0.10)
+    _draw_gif_star(draw, cx, bottom_y - h * 0.96, star_r, (254, 240, 138, 255), points=5, rotation_deg=(tick * 12) % 360)
+    # Alternating twinkling tree bulbs
+    bulbs = [(-0.16, 0.25), (0.14, 0.28), (-0.01, 0.35), (-0.11, 0.52), (0.10, 0.56), (0.0, 0.72)]
+    palette = [(239, 68, 68, 255), (253, 224, 71, 255), (255, 255, 255, 255)]
+    for i, (ox, oy) in enumerate(bulbs):
+        br = h * (0.044 if (i + tick) % 2 == 0 else 0.032)
+        col = palette[(i + tick) % len(palette)]
+        px, py = cx + ox * h, bottom_y - oy * h
+        draw.ellipse([px - br, py - br, px + br, py + br], fill=col)
+
+
+def _draw_gif_gift(draw, cx, bottom_y, size):
+    hs = size / 2
+    y0 = bottom_y - size * 0.84
+    draw.rounded_rectangle([cx - hs, y0, cx + hs, bottom_y], radius=4, fill=(215, 32, 39, 255), outline=(255, 255, 255, 230), width=2)
+    draw.rectangle([cx - size * 0.11, y0, cx + size * 0.11, bottom_y], fill=(253, 224, 71, 255))
+    draw.rectangle([cx - hs, y0 + size * 0.34, cx + hs, y0 + size * 0.52], fill=(253, 224, 71, 255))
+    draw.ellipse([cx - size * 0.34, y0 - size * 0.22, cx, y0 + 2], outline=(253, 224, 71, 255), width=3)
+    draw.ellipse([cx, y0 - size * 0.22, cx + size * 0.34, y0 + 2], outline=(253, 224, 71, 255), width=3)
+
+
+def _add_christmas_gif_overlay(image, frame_idx=0, total_frames=9):
+    """Decorate each GIF frame with falling snow, twinkling animated stars, top fairy lights, holly & bottom snowbank."""
+    base = image.convert('RGBA')
+    W, H = base.size
+
+    # 1. Animated continuous falling snowflakes (deterministic trajectories across frames)
+    snow_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(snow_layer)
+    rng = random.Random(2026)
+    progress = frame_idx / max(1, total_frames)
+    for i in range(44):
+        x0 = rng.uniform(0, W)
+        y0 = rng.uniform(0, H)
+        r = rng.uniform(2.0, 5.2)
+        speed = rng.choice([1, 2])
+        sway = math.sin(progress * math.pi * 2 + i * 0.7) * 14
+        x = (x0 + sway) % W
+        y = (y0 + progress * H * speed * 0.55) % H
+        alpha = rng.randint(155, 240)
+        if i % 5 == 0:
+            # Crisp 6-point crystal snowflake
+            for k in range(6):
+                ang = math.radians(k * 60 + frame_idx * 15)
+                sdraw.line([(x, y), (x + math.cos(ang) * (r * 1.9), y + math.sin(ang) * (r * 1.9))],
+                           fill=(255, 255, 255, alpha), width=1)
+        else:
+            sdraw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, alpha))
+    base = Image.alpha_composite(base, snow_layer)
+
+    # 2. Twinkling animated stars & sparkles around the edges (leaving center faces crystal clear)
+    glow_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(glow_layer)
+    deco_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ddraw = ImageDraw.Draw(deco_layer)
+
+    star_spots = [
+        (56, 78, 14, 5), (W - 64, 86, 15, 5), (124, 56, 10, 4), (W - 130, 62, 11, 4),
+        (42, 190, 11, 4), (W - 44, 210, 12, 4), (54, 330, 13, 5), (W - 52, 320, 12, 5),
+        (110, 418, 9, 4), (W - 116, 410, 10, 4),
+    ]
+    for idx, (sx, sy, sr, pts) in enumerate(star_spots):
+        phase = (frame_idx + idx) % 3
+        scale = 1.24 if phase == 0 else (0.95 if phase == 1 else 0.72)
+        alpha = 255 if phase == 0 else (205 if phase == 1 else 145)
+        cur_r = sr * scale
+        rot = (frame_idx * 18 + idx * 25) % 360
+        gdraw.ellipse([sx - cur_r * 1.6, sy - cur_r * 1.6, sx + cur_r * 1.6, sy + cur_r * 1.6],
+                      fill=(254, 240, 138, int(alpha * 0.35)))
+        col = (254, 249, 195, alpha) if idx % 2 == 0 else (253, 224, 71, alpha)
+        _draw_gif_star(ddraw, sx, sy, cur_r, col, points=pts, rotation_deg=rot)
+
+    # 3. Festive Top Fairy String Lights & Swaying Corner Baubles
+    wire_pts = [(x, int(18 + 12 * math.sin(x / W * math.pi * 2.4))) for x in range(0, W + 16, 16)]
+    ddraw.line(wire_pts, fill=(20, 83, 45, 240), width=4, joint='curve')
+    bulb_palette = [(239, 68, 68), (253, 224, 71), (34, 197, 94), (255, 255, 255)]
+    for i, bx in enumerate(range(46, W - 30, 78)):
+        by = int(18 + 12 * math.sin(bx / W * math.pi * 2.4))
+        bcol = bulb_palette[i % len(bulb_palette)]
+        is_bright = (i + frame_idx) % 2 == 0
+        glow_r = 22 if is_bright else 13
+        glow_a = 145 if is_bright else 65
+        gdraw.ellipse([bx - glow_r, by + 2 - glow_r // 2, bx + glow_r, by + 14 + glow_r], fill=(*bcol, glow_a))
+        ddraw.rectangle([bx - 4, by - 1, bx + 4, by + 6], fill=(20, 83, 45, 255))
+        ddraw.ellipse([bx - 8, by + 5, bx + 8, by + 23], fill=(*bcol, 255 if is_bright else 195))
+
+    # Gently swaying corner baubles + holly
+    sway_dx = int(math.sin(progress * math.pi * 2) * 5)
+    for bx, col_b in [(28, (220, 38, 38, 250)), (W - 28, (22, 128, 61, 250))]:
+        ddraw.line([(bx, 0), (bx + sway_dx, 44)], fill=(253, 224, 71, 240), width=2)
+        ddraw.ellipse([bx + sway_dx - 13, 42, bx + sway_dx + 13, 68], fill=col_b, outline=(255, 255, 255, 210), width=2)
+        ddraw.ellipse([bx + sway_dx - 7, 48, bx + sway_dx - 2, 53], fill=(255, 255, 255, 190))
+
+    _draw_gif_holly(ddraw, 28, 24, scale=0.85)
+    _draw_gif_holly(ddraw, W - 28, 24, scale=0.85)
+
+    # 4. Snowy Ground Drift at the Bottom + Animated Mini Christmas Tree & Gift Box!
+    # Two soft curved snow hills hugging the bottom (dips low in middle so subjects stay clear)
+    ddraw.pieslice([-110, H - 84, int(W * 0.56), H + 90], 180, 360, fill=(246, 250, 255, 242))
+    ddraw.pieslice([int(W * 0.42), H - 82, W + 110, H + 90], 180, 360, fill=(255, 255, 255, 248))
+    ddraw.rectangle([0, H - 22, W, H], fill=(255, 255, 255, 252))
+
+    # Mini animated Christmas tree on bottom-left & gift box on bottom-right
+    _draw_gif_mini_tree(ddraw, 62, H - 14, 96, tick=frame_idx)
+    _draw_gif_gift(ddraw, W - 56, H - 14, 42)
+    _draw_gif_gift(ddraw, W - 98, H - 14, 30)
+
+    # Subtle festive badge on bottom center snow
+    win_fonts = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
+    font_path = next(
+        (os.path.join(win_fonts, fn) for fn in ('georgiab.ttf', 'arialbd.ttf') if os.path.isfile(os.path.join(win_fonts, fn))),
+        None,
+    )
+    from PIL import ImageFont
+    badge_font = ImageFont.truetype(font_path, 20) if font_path else ImageFont.load_default()
+    label = 'Merry Christmas 2026'
+    bbox = ddraw.textbbox((0, 0), label, font=badge_font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    ddraw.text(((W - tw) / 2, H - th - 12), label, font=badge_font, fill=(185, 28, 28, 255))
+
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=7))
+    base = Image.alpha_composite(base, glow_layer)
+    base = Image.alpha_composite(base, deco_layer)
+    return base.convert('RGB')
+
+
 def _make_outputs(job_path, original_paths, styled_paths, frame_rel_path=None):
-    # 1. Animated Snow GIF (if AI mode ran, alternates before/after; otherwise cycles all 3 shots smoothly!)
+    # 1. Animated Christmas GIF: falling snow + twinkling stars + fairy lights + bottom snowbank & mini tree!
     gif_frames = []
-    for idx, (orig_p, st_p) in enumerate(zip(original_paths, styled_paths)):
+    ticks_per_shot = 3
+    total_frames = len(styled_paths) * ticks_per_shot
+    frame_counter = 0
+    for st_p in styled_paths:
         with Image.open(st_p) as im:
             rgb = _cover_image(im, (720, 540))
-        # Two snow animation ticks per shot for smooth falling-snow feel
-        for tick in range(2):
-            snowy = _add_snow_overlay(rgb, seed=900 + idx * 31 + tick * 13, density=28)
-            gif_frames.append(snowy.convert('P', palette=Image.ADAPTIVE, colors=256))
+        for _ in range(ticks_per_shot):
+            decorated = _add_christmas_gif_overlay(rgb, frame_idx=frame_counter, total_frames=total_frames)
+            gif_frames.append(decorated.convert('P', palette=Image.ADAPTIVE, colors=256))
+            frame_counter += 1
 
     gif_path = os.path.join(job_path, 'christmas-loop.gif')
     gif_frames[0].save(
         gif_path,
         save_all=True,
         append_images=gif_frames[1:],
-        duration=460,
+        duration=290,
         loop=0,
         optimize=True,
     )
