@@ -569,6 +569,8 @@ def _list_frames():
     idx = 1
     candidates = []
     for entry in sorted(os.listdir(FRAME_DIR)):
+        if entry.startswith('_'):
+            continue
         full = os.path.join(FRAME_DIR, entry)
         if os.path.isdir(full):
             for fname in sorted(os.listdir(full)):
@@ -968,27 +970,60 @@ def _draw_gif_gift(draw, cx, bottom_y, size):
     draw.ellipse([cx, y0 - size * 0.22, cx + size * 0.34, y0 + 2], outline=(253, 224, 71, 255), width=3)
 
 
-def _add_christmas_gif_overlay(image, frame_idx=0, total_frames=9):
-    """Decorate each GIF frame with falling snow, twinkling animated stars, top fairy lights, holly & bottom snowbank."""
-    base = image.convert('RGBA')
-    W, H = base.size
+GIF_FRAME_CACHE = None
+GIF_FRAME_LOCK = threading.Lock()
 
-    # 1. Animated continuous falling snowflakes (deterministic trajectories across frames)
+
+def _get_gif_landscape_frame():
+    """Load and cache the dedicated wide landscape 1-photo Christmas frame for the animated GIF."""
+    global GIF_FRAME_CACHE
+    with GIF_FRAME_LOCK:
+        if GIF_FRAME_CACHE is not None:
+            return GIF_FRAME_CACHE
+        gif_frame_path = os.path.join(FRAME_DIR, '_gif', 'christmas_gif_landscape.png')
+        if not os.path.isfile(gif_frame_path):
+            return None
+        raw = Image.open(gif_frame_path).convert('RGBA')
+        # Crisp 780x520 wide landscape (3:2 ratio) for sharp & fast-loading animated GIF
+        frame_rgba = raw.resize((780, 520), LANCZOS)
+        alpha = np.asarray(frame_rgba, dtype=np.uint8)[:, :, 3]
+        ys, xs = np.nonzero(alpha < 128)
+        if ys.size == 0:
+            return None
+        slot = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+        GIF_FRAME_CACHE = (frame_rgba, slot)
+        return GIF_FRAME_CACHE
+
+
+def _add_christmas_gif_overlay(image, frame_idx=0, total_frames=9):
+    """Compose photo into the wide landscape 1-photo Christmas frame + animated falling snow, stars & fairy lights!"""
+    gif_tpl = _get_gif_landscape_frame()
+    if gif_tpl is not None:
+        frame_rgba, (left, top, right, bottom) = gif_tpl
+        W, H = frame_rgba.size
+        base = Image.new('RGBA', (W, H), (255, 255, 255, 255))
+        fitted = _cover_image(image, (right - left, bottom - top)).convert('RGBA')
+        base.paste(fitted, (left, top))
+        base = Image.alpha_composite(base, frame_rgba)
+    else:
+        base = _cover_image(image, (780, 520)).convert('RGBA')
+        W, H = base.size
+
+    # 1. Animated continuous falling snowflakes across the wide landscape frame
     snow_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(snow_layer)
     rng = random.Random(2026)
     progress = frame_idx / max(1, total_frames)
-    for i in range(44):
+    for i in range(46):
         x0 = rng.uniform(0, W)
         y0 = rng.uniform(0, H)
-        r = rng.uniform(2.0, 5.2)
+        r = rng.uniform(2.0, 4.8)
         speed = rng.choice([1, 2])
         sway = math.sin(progress * math.pi * 2 + i * 0.7) * 14
         x = (x0 + sway) % W
         y = (y0 + progress * H * speed * 0.55) % H
-        alpha = rng.randint(155, 240)
+        alpha = rng.randint(165, 245)
         if i % 5 == 0:
-            # Crisp 6-point crystal snowflake
             for k in range(6):
                 ang = math.radians(k * 60 + frame_idx * 15)
                 sdraw.line([(x, y), (x + math.cos(ang) * (r * 1.9), y + math.sin(ang) * (r * 1.9))],
@@ -997,78 +1032,43 @@ def _add_christmas_gif_overlay(image, frame_idx=0, total_frames=9):
             sdraw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, alpha))
     base = Image.alpha_composite(base, snow_layer)
 
-    # 2. Twinkling animated stars & sparkles around the edges (leaving center faces crystal clear)
+    # 2. Animated twinkling golden stars & sparkles along frame edges & corners
     glow_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow_layer)
     deco_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     ddraw = ImageDraw.Draw(deco_layer)
 
     star_spots = [
-        (56, 78, 14, 5), (W - 64, 86, 15, 5), (124, 56, 10, 4), (W - 130, 62, 11, 4),
-        (42, 190, 11, 4), (W - 44, 210, 12, 4), (54, 330, 13, 5), (W - 52, 320, 12, 5),
-        (110, 418, 9, 4), (W - 116, 410, 10, 4),
+        (46, 98, 12, 5), (W - 46, 98, 13, 5), (122, 62, 10, 4), (W - 122, 62, 10, 4),
+        (42, 232, 11, 4), (W - 42, 232, 11, 4), (48, 354, 12, 5), (W - 48, 354, 12, 5),
+        (146, 466, 9, 4), (W - 146, 466, 9, 4),
     ]
     for idx, (sx, sy, sr, pts) in enumerate(star_spots):
         phase = (frame_idx + idx) % 3
-        scale = 1.24 if phase == 0 else (0.95 if phase == 1 else 0.72)
-        alpha = 255 if phase == 0 else (205 if phase == 1 else 145)
+        scale = 1.25 if phase == 0 else (0.95 if phase == 1 else 0.70)
+        alpha = 255 if phase == 0 else (210 if phase == 1 else 145)
         cur_r = sr * scale
         rot = (frame_idx * 18 + idx * 25) % 360
         gdraw.ellipse([sx - cur_r * 1.6, sy - cur_r * 1.6, sx + cur_r * 1.6, sy + cur_r * 1.6],
-                      fill=(254, 240, 138, int(alpha * 0.35)))
-        col = (254, 249, 195, alpha) if idx % 2 == 0 else (253, 224, 71, alpha)
+                      fill=(254, 240, 138, int(alpha * 0.42)))
+        col = (254, 249, 195, alpha) if idx % 2 == 0 else (250, 204, 21, alpha)
         _draw_gif_star(ddraw, sx, sy, cur_r, col, points=pts, rotation_deg=rot)
 
-    # 3. Festive Top Fairy String Lights & Swaying Corner Baubles
-    wire_pts = [(x, int(18 + 12 * math.sin(x / W * math.pi * 2.4))) for x in range(0, W + 16, 16)]
-    ddraw.line(wire_pts, fill=(20, 83, 45, 240), width=4, joint='curve')
-    bulb_palette = [(239, 68, 68), (253, 224, 71), (34, 197, 94), (255, 255, 255)]
-    for i, bx in enumerate(range(46, W - 30, 78)):
-        by = int(18 + 12 * math.sin(bx / W * math.pi * 2.4))
+    # 3. Animated twinkling fairy string lights along the top edge of the wide landscape frame
+    wire_pts = [(x, int(18 + 9 * math.sin(x / W * math.pi * 2.5))) for x in range(80, W - 70, 16)]
+    ddraw.line(wire_pts, fill=(20, 83, 45, 245), width=3, joint='curve')
+    bulb_palette = [(239, 68, 68), (250, 204, 21), (34, 197, 94), (255, 255, 255)]
+    for i, bx in enumerate(range(108, W - 96, 72)):
+        by = int(18 + 9 * math.sin(bx / W * math.pi * 2.5))
         bcol = bulb_palette[i % len(bulb_palette)]
         is_bright = (i + frame_idx) % 2 == 0
-        glow_r = 22 if is_bright else 13
-        glow_a = 145 if is_bright else 65
-        gdraw.ellipse([bx - glow_r, by + 2 - glow_r // 2, bx + glow_r, by + 14 + glow_r], fill=(*bcol, glow_a))
-        ddraw.rectangle([bx - 4, by - 1, bx + 4, by + 6], fill=(20, 83, 45, 255))
-        ddraw.ellipse([bx - 8, by + 5, bx + 8, by + 23], fill=(*bcol, 255 if is_bright else 195))
+        glow_r = 20 if is_bright else 11
+        glow_a = 150 if is_bright else 65
+        gdraw.ellipse([bx - glow_r, by + 2 - glow_r // 2, bx + glow_r, by + 12 + glow_r], fill=(*bcol, glow_a))
+        ddraw.rectangle([bx - 3, by - 1, bx + 3, by + 5], fill=(20, 83, 45, 255))
+        ddraw.ellipse([bx - 7, by + 4, bx + 7, by + 20], fill=(*bcol, 255 if is_bright else 190))
 
-    # Gently swaying corner baubles + holly
-    sway_dx = int(math.sin(progress * math.pi * 2) * 5)
-    for bx, col_b in [(28, (220, 38, 38, 250)), (W - 28, (22, 128, 61, 250))]:
-        ddraw.line([(bx, 0), (bx + sway_dx, 44)], fill=(253, 224, 71, 240), width=2)
-        ddraw.ellipse([bx + sway_dx - 13, 42, bx + sway_dx + 13, 68], fill=col_b, outline=(255, 255, 255, 210), width=2)
-        ddraw.ellipse([bx + sway_dx - 7, 48, bx + sway_dx - 2, 53], fill=(255, 255, 255, 190))
-
-    _draw_gif_holly(ddraw, 28, 24, scale=0.85)
-    _draw_gif_holly(ddraw, W - 28, 24, scale=0.85)
-
-    # 4. Snowy Ground Drift at the Bottom + Animated Mini Christmas Tree & Gift Box!
-    # Two soft curved snow hills hugging the bottom (dips low in middle so subjects stay clear)
-    ddraw.pieslice([-110, H - 84, int(W * 0.56), H + 90], 180, 360, fill=(246, 250, 255, 242))
-    ddraw.pieslice([int(W * 0.42), H - 82, W + 110, H + 90], 180, 360, fill=(255, 255, 255, 248))
-    ddraw.rectangle([0, H - 22, W, H], fill=(255, 255, 255, 252))
-
-    # Mini animated Christmas tree on bottom-left & gift box on bottom-right
-    _draw_gif_mini_tree(ddraw, 62, H - 14, 96, tick=frame_idx)
-    _draw_gif_gift(ddraw, W - 56, H - 14, 42)
-    _draw_gif_gift(ddraw, W - 98, H - 14, 30)
-
-    # Subtle festive badge on bottom center snow
-    win_fonts = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
-    font_path = next(
-        (os.path.join(win_fonts, fn) for fn in ('georgiab.ttf', 'arialbd.ttf') if os.path.isfile(os.path.join(win_fonts, fn))),
-        None,
-    )
-    from PIL import ImageFont
-    badge_font = ImageFont.truetype(font_path, 20) if font_path else ImageFont.load_default()
-    label = 'Merry Christmas 2026'
-    bbox = ddraw.textbbox((0, 0), label, font=badge_font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    ddraw.text(((W - tw) / 2, H - th - 12), label, font=badge_font, fill=(185, 28, 28, 255))
-
-    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=7))
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=6))
     base = Image.alpha_composite(base, glow_layer)
     base = Image.alpha_composite(base, deco_layer)
     return base.convert('RGB')
@@ -1107,7 +1107,7 @@ def _make_secondary_outputs(job_path, photo_paths, frame_styled, jpg_frame_path)
     frame_counter = 0
     for st_p in photo_paths:
         with Image.open(st_p) as im:
-            rgb = _cover_image(im, (720, 540))
+            rgb = im.convert('RGB')
         for _ in range(ticks_per_shot):
             decorated = _add_christmas_gif_overlay(rgb, frame_idx=frame_counter, total_frames=total_frames)
             gif_frames.append(decorated.convert('P', palette=Image.ADAPTIVE, colors=256))

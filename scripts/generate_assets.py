@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAME_DIR = os.path.join(ROOT, 'frame', 'Natal')
+GIF_FRAME_PATH = os.path.join(ROOT, 'frame', '_gif', 'christmas_gif_landscape.png')
 STYLE_DIR = os.path.join(ROOT, 'data', 'style-images')
 LANCZOS = getattr(Image, 'Resampling', Image).LANCZOS
 
@@ -682,8 +683,78 @@ def build_style_thumbnails():
         img.convert('RGB').save(os.path.join(STYLE_DIR, f'{sid}.jpg'), quality=92, optimize=True)
 
 
+# =============================================================================
+# LANDSCAPE 1-PHOTO GIF FRAME (960x640 wide horizontal Christmas frame!)
+# =============================================================================
+
+def build_gif_landscape_frame():
+    """Generate a vibrant wide landscape (960x640) 1-photo Christmas frame for the animated GIF."""
+    S = 2
+    W, H = 960 * S, 640 * S  # 1920 x 1280 supersampled -> 960 x 640 crisp final
+    img = Image.new('RGBA', (W, H), (220, 32, 42, 255))
+    draw = ImageDraw.Draw(img)
+
+    # Bright festive Christmas red background with subtle vertical warmth
+    for y in range(H):
+        t = y / H
+        r = int(226 - 24 * t)
+        g = int(34 - 8 * t)
+        b = int(44 - 8 * t)
+        draw.line([(0, y), (W, y)], fill=(r, g, b, 255))
+
+    # Crisp candy-cane red/white/green outer ribbon border
+    stripe_w = 34
+    border_img = Image.new('RGBA', (W, H), (255, 255, 255, 255))
+    bdraw = ImageDraw.Draw(border_img)
+    for x in range(-H, W + H, stripe_w * 2):
+        bdraw.polygon([(x, 0), (x + stripe_w, 0), (x + stripe_w - H, H), (x - H, H)], fill=(220, 32, 42, 255))
+    # Cut inner red card leaving crisp 22px candy-cane edge
+    bdraw.rounded_rectangle([24, 24, W - 24, H - 24], radius=26, fill=(0, 0, 0, 0))
+    img = Image.alpha_composite(img, border_img)
+    draw = ImageDraw.Draw(img)
+
+    # Inner crisp snow-white & gold frame trim
+    draw.rounded_rectangle([24, 24, W - 24, H - 24], radius=26, outline=(255, 255, 255, 245), width=6)
+    draw.rounded_rectangle([38, 38, W - 38, H - 38], radius=20, outline=(254, 240, 138, 220), width=3)
+
+    # Snowflakes along left & right festive side panels
+    for sx, sy, sr in [
+        (110, 290, 36), (118, 590, 44), (96, 860, 32),
+        (W - 110, 280, 42), (W - 102, 570, 34), (W - 118, 840, 40),
+    ]:
+        _draw_snowflake(draw, sx, sy, sr, (255, 255, 255, 200), width=4)
+
+    # Bottom white snowy ground drift across the wide frame
+    draw.pieslice([-220, H - 210, int(W * 0.58), H + 260], 180, 360, fill=(248, 251, 255, 255))
+    draw.pieslice([int(W * 0.42), H - 205, W + 220, H + 260], 180, 360, fill=(255, 255, 255, 255))
+    draw.rectangle([24, H - 90, W - 24, H - 24], fill=(255, 255, 255, 255))
+
+    # 1 Wide Landscape Photo Window (centered cleanly, ~4:3/16:10 wide window!)
+    # Leaves generous festive margin around all 4 sides + snow footer!
+    slot = (210, 118, W - 210, H - 178)  # 1500 x 984 (~1.52 wide landscape!)
+    _cut_transparent_slots(img, [slot], border_color=(255, 255, 255, 255), border_w=16,
+                           outline_color=(254, 240, 138, 255), outline_w=5)
+    draw = ImageDraw.Draw(img)
+
+    # Top corner holly ornaments
+    _doodle_holly(draw, 108, 104, s=1.45, col=(255, 255, 255, 245), w=4)
+    _doodle_holly(draw, W - 108, 104, s=1.45, col=(255, 255, 255, 245), w=4)
+
+    # Decorated Christmas tree on bottom-left & cute snowman on bottom-right!
+    _draw_rich_christmas_tree(draw, 118, H - 48, 340)
+    _draw_snowman(draw, W - 118, H - 44, 300)
+
+    # Crisp red holiday typography on the bottom white snow drift
+    _draw_centered_text(draw, 'Merry Christmas 2026', W // 2, H - 94, _load_font(84, 'script'), (204, 28, 36, 255))
+    _draw_star(draw, W // 2 - 360, H - 92, 20, 9, fill=(234, 179, 8, 255))
+    _draw_star(draw, W // 2 + 360, H - 92, 20, 9, fill=(234, 179, 8, 255))
+
+    return img.resize((960, 640), LANCZOS)
+
+
 def main():
     os.makedirs(FRAME_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(GIF_FRAME_PATH), exist_ok=True)
     # Clean older generated frames so the 5 reference-inspired frames are crisp & organized
     for old_name in os.listdir(FRAME_DIR):
         if old_name.lower().endswith('.png'):
@@ -700,6 +771,10 @@ def main():
         path = os.path.join(FRAME_DIR, fname)
         image.save(path, format='PNG', optimize=True)
         print(f'Generated: {fname} ({image.size[0]}x{image.size[1]})')
+
+    gif_frame = build_gif_landscape_frame()
+    gif_frame.save(GIF_FRAME_PATH, format='PNG', optimize=True)
+    print(f'Generated landscape GIF frame: {GIF_FRAME_PATH} ({gif_frame.size[0]}x{gif_frame.size[1]})')
 
     build_style_thumbnails()
     print('Style thumbnails updated!')

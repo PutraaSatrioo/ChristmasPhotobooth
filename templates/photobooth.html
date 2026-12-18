@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='7') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='8') }}">
 </head>
 <body>
   <!-- Layered Falling Snow Canvas -->
@@ -308,45 +308,39 @@
     </div>
   </section>
 
-  <!-- PROCESSING LOADER MODAL (Animated Spinning Christmas Star!) -->
+  <!-- PROCESSING LOADER MODAL (Flat Solid 2D Spinning Star + Falling Snow, No Percentage!) -->
   <div class="modal-backdrop" id="processing-modal" hidden>
     <div class="modal-card processing-card">
+      <!-- Animated Falling Snowflakes inside Loading Card -->
+      <div class="loader-snow-layer" aria-hidden="true">
+        <span class="l-flake f1"></span>
+        <span class="l-flake f2"></span>
+        <span class="l-flake f3"></span>
+        <span class="l-flake f4"></span>
+        <span class="l-flake f5"></span>
+        <span class="l-flake f6"></span>
+        <span class="l-flake f7"></span>
+        <span class="l-flake f8"></span>
+      </div>
+
       <div class="star-spinner-stage" aria-hidden="true">
-        <div class="star-glow-ring"></div>
         <div class="star-orbit">
           <span class="mini-sparkle s1"></span>
           <span class="mini-sparkle s2"></span>
           <span class="mini-sparkle s3"></span>
+          <span class="mini-sparkle s4"></span>
         </div>
-        <svg class="spinning-christmas-star" viewBox="0 0 120 120" width="96" height="96">
-          <defs>
-            <linearGradient id="starGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fef9c3"/>
-              <stop offset="48%" stop-color="#facc15"/>
-              <stop offset="100%" stop-color="#d97706"/>
-            </linearGradient>
-          </defs>
+        <!-- Pure Solid 2D Flat Christmas Star -->
+        <svg class="spinning-christmas-star" viewBox="0 0 120 120" width="104" height="104">
           <polygon
-            points="60,8 73,42 110,44 81,66 91,102 60,81 29,102 39,66 10,44 47,42"
-            fill="url(#starGoldGrad)"
-            stroke="#b45309"
-            stroke-width="2.5"
-            stroke-linejoin="round"/>
-          <polygon
-            points="60,24 67,47 90,48 72,62 78,84 60,71 42,84 48,62 30,48 53,47"
-            fill="#fef08a"
-            opacity="0.72"/>
+            points="60,8 74,42 111,44 82,66 91,103 60,82 29,103 38,66 9,44 46,42"
+            fill="#facc15"/>
         </svg>
       </div>
+
       <span class="studio-eyebrow">MERACIK KADO NATALMU</span>
-      <h2>Sebentar ya, sedang<br><em>menyusun &amp; unggah...</em></h2>
-      <div class="progress-track">
-        <div class="progress-bar" id="progress-bar"></div>
-      </div>
-      <div class="progress-meta">
-        <span id="processing-phase">Menyiapkan 3 foto Natal...</span>
-        <strong id="processing-pct">0%</strong>
-      </div>
+      <h2>Sebentar ya...</h2>
+      <p class="processing-sub" id="processing-phase">Menyiapkan foto Natalmu...</p>
     </div>
   </div>
 
