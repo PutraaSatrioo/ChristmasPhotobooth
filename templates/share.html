@@ -160,7 +160,6 @@
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="frame">PHOTOSTRIP</button>
         <button type="button" class="tab-btn" data-tab="gif">GIF NATAL</button>
-        <button type="button" class="tab-btn" data-tab="story">STORY IG</button>
       </div>
 
       <div class="viewport">
@@ -178,9 +177,22 @@
 
   <script>
     const media = {
-      frame: { url: '/results/{{ job_id }}/christmas-frame.jpg', name: 'christmas-frame.jpg', mime: 'image/jpeg', label: 'UNDUH FOTO' },
-      gif:   { url: '/results/{{ job_id }}/christmas-loop.gif',  name: 'christmas-loop.gif',  mime: 'image/gif',  label: 'UNDUH GIF' },
-      story: { url: '/results/{{ job_id }}/christmas-story.jpg', name: 'christmas-story.jpg', mime: 'image/jpeg', label: 'UNDUH STORY' },
+      frame: {
+        url: '/results/{{ job_id }}/christmas-frame.jpg',
+        shareUrl: '/results/{{ job_id }}/christmas-story.jpg',
+        name: 'christmas-frame.jpg',
+        shareName: 'christmas-story-blur.jpg',
+        mime: 'image/jpeg',
+        label: 'UNDUH FOTO',
+      },
+      gif: {
+        url: '/results/{{ job_id }}/christmas-loop.gif',
+        shareUrl: '/results/{{ job_id }}/christmas-loop.gif',
+        name: 'christmas-loop.gif',
+        shareName: 'christmas-loop.gif',
+        mime: 'image/gif',
+        label: 'UNDUH GIF',
+      },
     };
     let activeKey = 'frame';
     const imgEl = document.getElementById('preview-img');
@@ -209,9 +221,9 @@
     document.getElementById('btn-ig').addEventListener('click', async () => {
       const m = media[activeKey];
       try {
-        const res = await fetch(m.url);
+        const res = await fetch(m.shareUrl);
         const blob = await res.blob();
-        const file = new File([blob], m.name, { type: m.mime });
+        const file = new File([blob], m.shareName, { type: m.mime });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: 'Christmas Photobooth 2026', text: 'Merry Christmas 2026!' });
           toast('Pilih Instagram Stories atau Feed untuk membagikan!');
@@ -219,11 +231,11 @@
         }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = m.name;
+        a.download = m.shareName;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        toast('Foto tersimpan! Membuka Instagram...');
+        toast('Foto versi Story blur tersimpan! Membuka Instagram...');
         setTimeout(() => { window.location.href = 'instagram://story-camera'; }, 450);
       } catch (e) {
         if (e && e.name === 'AbortError') return;

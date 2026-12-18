@@ -243,6 +243,100 @@ body.is-capturing-fullscreen .snow-canvas {
 }
 
 /* ========================================================================= */
+/* STAGE 0 (MOBILE ONLY): GOOGLE LOGIN + SKIP BUTTON                         */
+/* ========================================================================= */
+
+.mobile-login-stage {
+  padding: calc(22px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-login-card {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 26px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 22px 60px rgba(153, 27, 27, 0.28);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-login-body {
+  padding: 28px 24px 26px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-login-tree {
+  margin-bottom: 4px;
+}
+
+.mobile-login-body h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 30px;
+  color: var(--crimson);
+}
+
+.mobile-login-desc {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 310px;
+}
+
+.mobile-google-btn {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
+  border: 2px solid #e5e7eb;
+  background: #ffffff;
+  color: #1f2937;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.mobile-google-btn:active {
+  transform: scale(0.98);
+}
+
+.mobile-skip-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #ffffff;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.28);
+  margin-top: 2px;
+}
+
+.mobile-skip-btn:active {
+  transform: scale(0.98);
+}
+
+/* ========================================================================= */
 /* STAGE 1: INSTANT LIVE CHRISTMAS MIRROR                                    */
 /* ========================================================================= */
 
@@ -1700,42 +1794,98 @@ body.is-capturing-fullscreen .mirror-camera-frame {
   height: 170px;
 }
 
-/* Flat Solid 2D Spinning Christmas Star + Falling Snow Loader */
+/* Non-Red Snowy Winter Gradient + Ornaments + Flat Solid 2D Bouncing Star Loader */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 42, 68, 0.36);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
 .processing-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, #dc2626 0%, #ef4444 100%);
+  background: linear-gradient(155deg, #e0f2fe 0%, #ffffff 48%, #ecfdf5 78%, #fefce8 100%);
   border: 4px solid #ffffff;
-  color: #ffffff;
+  color: #164e31;
+  box-shadow: 0 24px 60px rgba(15, 42, 68, 0.24);
 }
 
 .processing-card .studio-eyebrow {
   position: relative;
-  z-index: 2;
-  color: #fef08a;
+  z-index: 3;
+  color: #15803d;
 }
 
 .processing-card h2 {
   position: relative;
-  z-index: 2;
-  color: #ffffff;
+  z-index: 3;
+  color: #14532d;
   margin-bottom: 6px;
 }
 
 .processing-sub {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   margin: 0;
   font-size: 13.5px;
-  color: #fee2e2;
+  color: #475569;
   font-weight: 500;
 }
+
+.loader-ornaments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lo-bauble {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: ornamentSway 3.4s ease-in-out infinite alternate;
+}
+
+.lo-left { left: 26px; }
+.lo-right { right: 26px; animation-delay: 1.2s; }
+
+.lo-wire {
+  width: 2px;
+  height: 28px;
+  background: #ca8a04;
+}
+
+.lo-ball {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+}
+
+.lo-gold { background: #facc15; }
+.lo-green { background: #22c55e; }
+
+.lo-snow-corner {
+  position: absolute;
+  opacity: 0.72;
+}
+
+.lo-sc-1 { bottom: 18px; left: 22px; }
+.lo-sc-2 { bottom: 26px; right: 24px; }
 
 .loader-snow-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
   overflow: hidden;
 }
 
@@ -1743,71 +1893,64 @@ body.is-capturing-fullscreen .mirror-camera-frame {
   position: absolute;
   top: -16px;
   border-radius: 50%;
-  background: #ffffff;
-  opacity: 0.85;
+  background: #bae6fd;
+  opacity: 0.9;
   animation: loaderSnowFall 2.8s linear infinite;
 }
 
-.l-flake.f1 { left: 10%; width: 8px; height: 8px; animation-duration: 2.5s; animation-delay: 0s; }
-.l-flake.f2 { left: 22%; width: 6px; height: 6px; animation-duration: 3.1s; animation-delay: 0.6s; }
-.l-flake.f3 { left: 36%; width: 9px; height: 9px; animation-duration: 2.3s; animation-delay: 1.2s; }
-.l-flake.f4 { left: 50%; width: 7px; height: 7px; animation-duration: 2.9s; animation-delay: 0.3s; }
-.l-flake.f5 { left: 64%; width: 10px; height: 10px; animation-duration: 2.6s; animation-delay: 1.5s; }
-.l-flake.f6 { left: 76%; width: 6px; height: 6px; animation-duration: 3.3s; animation-delay: 0.9s; }
-.l-flake.f7 { left: 86%; width: 8px; height: 8px; animation-duration: 2.4s; animation-delay: 1.9s; }
-.l-flake.f8 { left: 93%; width: 7px; height: 7px; animation-duration: 3.0s; animation-delay: 0.4s; }
+.l-flake.f1 { left: 10%; width: 8px; height: 8px; animation-duration: 2.5s; animation-delay: 0s; background: #93c5fd; }
+.l-flake.f2 { left: 22%; width: 6px; height: 6px; animation-duration: 3.1s; animation-delay: 0.6s; background: #ffffff; }
+.l-flake.f3 { left: 36%; width: 9px; height: 9px; animation-duration: 2.3s; animation-delay: 1.2s; background: #bae6fd; }
+.l-flake.f4 { left: 50%; width: 7px; height: 7px; animation-duration: 2.9s; animation-delay: 0.3s; background: #ffffff; }
+.l-flake.f5 { left: 64%; width: 10px; height: 10px; animation-duration: 2.6s; animation-delay: 1.5s; background: #93c5fd; }
+.l-flake.f6 { left: 76%; width: 6px; height: 6px; animation-duration: 3.3s; animation-delay: 0.9s; background: #86efac; }
+.l-flake.f7 { left: 86%; width: 8px; height: 8px; animation-duration: 2.4s; animation-delay: 1.9s; background: #bae6fd; }
+.l-flake.f8 { left: 93%; width: 7px; height: 7px; animation-duration: 3.0s; animation-delay: 0.4s; background: #ffffff; }
 
 @keyframes loaderSnowFall {
   0% { transform: translateY(-10px) translateX(0px); opacity: 0; }
-  12% { opacity: 0.9; }
-  88% { opacity: 0.85; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.9; }
   100% { transform: translateY(310px) translateX(14px); opacity: 0; }
 }
 
-.star-spinner-stage {
+.star-bounce-stage {
   position: relative;
-  z-index: 2;
-  width: 136px;
+  z-index: 3;
+  width: 132px;
   height: 136px;
-  margin: 4px auto 12px;
-  display: grid;
-  place-items: center;
+  margin: 8px auto 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
 }
 
-.spinning-christmas-star {
-  position: relative;
-  z-index: 2;
-  animation: flatStarSpin 2.2s ease-in-out infinite;
+.bouncing-christmas-star {
+  transform-origin: center bottom;
+  animation: solidStarBounce 1.15s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
 }
 
-@keyframes flatStarSpin {
-  0% { transform: rotate(0deg) scale(0.9); }
-  50% { transform: rotate(180deg) scale(1.08); }
-  100% { transform: rotate(360deg) scale(0.9); }
+@keyframes solidStarBounce {
+  0%   { transform: translateY(0px) scale(1.08, 0.90) rotate(-6deg); }
+  45%  { transform: translateY(-30px) scale(0.95, 1.06) rotate(8deg); }
+  55%  { transform: translateY(-30px) scale(0.96, 1.05) rotate(8deg); }
+  100% { transform: translateY(0px) scale(1.08, 0.90) rotate(-6deg); }
 }
 
-.star-orbit {
-  position: absolute;
-  inset: 0;
-  animation: starOrbitReverse 3.8s linear infinite;
-}
-
-@keyframes starOrbitReverse {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
-.mini-sparkle {
-  position: absolute;
-  width: 11px;
-  height: 11px;
+.star-bounce-shadow {
+  width: 58px;
+  height: 10px;
   border-radius: 50%;
+  background: rgba(20, 83, 45, 0.16);
+  margin-top: 2px;
+  animation: starShadowPulse 1.15s ease-in-out infinite;
 }
 
-.mini-sparkle.s1 { top: 4px; left: 50%; transform: translateX(-50%); background: #ffffff; }
-.mini-sparkle.s2 { bottom: 14px; left: 10px; background: #22c55e; }
-.mini-sparkle.s3 { bottom: 14px; right: 10px; background: #fef08a; }
-.mini-sparkle.s4 { top: 50%; right: 2px; width: 8px; height: 8px; background: #ffffff; }
+@keyframes starShadowPulse {
+  0%, 100% { transform: scaleX(1.1); opacity: 0.85; }
+  50%      { transform: scaleX(0.55); opacity: 0.35; }
+}
 
 .progress-track {
   width: 100%;

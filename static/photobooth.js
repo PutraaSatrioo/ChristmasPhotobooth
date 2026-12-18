@@ -15,9 +15,18 @@
   const processingModal = document.getElementById('processing-modal');
   const toastEl = document.getElementById('toast');
 
+  const mobileLoginStage = document.getElementById('mobile-login-stage');
   const mirrorStage = document.getElementById('mirror-stage');
   const studioStage = document.getElementById('studio-stage');
   const resultStage = document.getElementById('result-stage');
+
+  function detectMobileDevice() {
+    const byWidth = window.matchMedia('(max-width: 900px)').matches;
+    const byTouch = window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024;
+    const byUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    return byWidth || byTouch || byUA;
+  }
+  const isMobile = detectMobileDevice();
 
   // ---------------------------------------------------------------------------
   // State
@@ -32,6 +41,9 @@
   let capturedShots = [null, null, null]; // exactly 3 direct slots
   let isCapturing = false;
   let captureAborted = false;
+  let loggedInEmail = '';
+  let loggedInName = '';
+  let mobileLoginPassed = !isMobile;
 
   let activeStyleId = (window.CHRISTMAS_STYLES && window.CHRISTMAS_STYLES[0]) ? window.CHRISTMAS_STYLES[0].id : 'classic_noel';
   let activeStyleName = (window.CHRISTMAS_STYLES && window.CHRISTMAS_STYLES[0]) ? window.CHRISTMAS_STYLES[0].name : 'Classic Noel';
@@ -55,14 +67,10 @@
   let adminPinCache = '';
 
   // ---------------------------------------------------------------------------
-  // Toast & Festive Sound Effects (Web Audio API)
+  // Silent Notify (Zero Toast Popups!) & Festive Sound Effects (Web Audio API)
   // ---------------------------------------------------------------------------
-  function notify(msg, durationMs = 3000) {
-    if (!toastEl) return;
-    toastEl.textContent = msg;
-    toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, durationMs);
+  function notify() {
+    // Intentionally silent so screen stays 100% clean without toast popups
   }
 
   let audioCtx = null;
@@ -207,14 +215,95 @@
   });
 
   // ---------------------------------------------------------------------------
-  // Stage Switcher
+  // Stage Switcher & Mobile Google OAuth Login (with Skip!)
   // ---------------------------------------------------------------------------
   function showStage(name) {
+    if (mobileLoginStage) mobileLoginStage.hidden = name !== 'mobile-login';
     mirrorStage.hidden = name !== 'mirror';
     studioStage.hidden = name !== 'studio';
     resultStage.hidden = name !== 'result';
-    if (name === 'mirror' && cameraStream && video.paused) {
-      video.play().catch(() => {});
+    if (name === 'mirror') {
+      if (!cameraStream) {
+        startCamera();
+      } else if (video.paused) {
+        video.play().catch(() => {});
+      }
+    }
+  }
+
+  let supabaseClient = null;
+  function getSupabaseClient() {
+    if (supabaseClient) return supabaseClient;
+    const cfg = window.CHRISTMAS_SUPABASE || {};
+    if (window.supabase && cfg.url && cfg.anonKey) {
+      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+    }
+    return supabaseClient;
+  }
+
+  function applyGoogleUser(user) {
+    if (!user) return;
+    const email = (user.email || '').trim();
+    const meta = user.user_metadata || {};
+    loggedInEmail = email;
+    loggedInName = (meta.full_name || meta.name || (email ? email.split('@')[0] : '') || '').trim().slice(0, 32);
+    mobileLoginPassed = true;
+    if (mobileLoginStage && !mobileLoginStage.hidden) {
+      showStage('mirror');
+    }
+  }
+
+  async function initMobileGoogleLogin() {
+    const googleBtn = document.getElementById('btn-mobile-google-login');
+    const skipBtn = document.getElementById('btn-mobile-skip-login');
+
+    if (skipBtn) {
+      skipBtn.addEventListener('click', () => {
+        mobileLoginPassed = true;
+        showStage('mirror');
+      });
+    }
+
+    if (googleBtn) {
+      googleBtn.addEventListener('click', async () => {
+        const sb = getSupabaseClient();
+        if (!sb) {
+          mobileLoginPassed = true;
+          showStage('mirror');
+          return;
+        }
+        googleBtn.disabled = true;
+        try {
+          const { error } = await sb.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: window.location.origin + window.location.pathname },
+          });
+          if (error) throw error;
+        } catch (_) {
+          googleBtn.disabled = false;
+        }
+      });
+    }
+
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session && data.session.user) {
+          applyGoogleUser(data.session.user);
+        }
+        sb.auth.onAuthStateChange((_event, session) => {
+          if (session && session.user) {
+            applyGoogleUser(session.user);
+          }
+        });
+      } catch (_) {}
+    }
+
+    if (isMobile && !mobileLoginPassed) {
+      showStage('mobile-login');
+    } else {
+      showStage('mirror');
     }
   }
 
@@ -265,7 +354,7 @@
   }
 
   document.getElementById('camera-retry')?.addEventListener('click', startCamera);
-  startCamera();
+  initMobileGoogleLogin();
 
   // ---------------------------------------------------------------------------
   // Sync Style & Render Engine Across Mirror Stage and Live Strip Studio
@@ -312,26 +401,14 @@
   applyStyleVisuals();
 
   // ---------------------------------------------------------------------------
-  // True Fullscreen Capture Flow (Full 3-Shot OR Single-Slot Retake!)
+  // Pure CSS Edge-to-Edge Fullscreen Capture (Zero Browser "Press Esc" Banner!)
   // ---------------------------------------------------------------------------
   async function enterBrowserFullscreen() {
     document.body.classList.add('is-capturing-fullscreen');
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch (_) {
-      // CSS fixed 100vw x 100vh already makes it edge-to-edge fullscreen even if browser blocks API
-    }
   }
 
   async function exitBrowserFullscreen() {
     document.body.classList.remove('is-capturing-fullscreen');
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    } catch (_) {}
   }
 
   function updateFilmstripPreview(activeSlotIdx) {
@@ -584,6 +661,8 @@
         form.append('photos', shot.blob, shot.name || `pose_${idx + 1}.jpg`);
       });
       if (activeFrameId) form.append('frame', activeFrameId);
+      if (loggedInName) form.append('guest_name', loggedInName);
+      if (loggedInEmail) form.append('guest_email', loggedInEmail);
 
       const res = await fetch('/api/captures', { method: 'POST', body: form });
       const data = await res.json();
@@ -640,11 +719,6 @@
       dlBtn.href = currentResultData.gif_url;
       dlBtn.download = 'christmas-loop.gif';
       if (dlLabel) dlLabel.textContent = 'UNDUH GIF';
-    } else if (tab === 'story') {
-      img.src = currentResultData.story_url;
-      dlBtn.href = currentResultData.story_url;
-      dlBtn.download = 'christmas-story.jpg';
-      if (dlLabel) dlLabel.textContent = 'UNDUH STORY';
     } else {
       img.src = currentResultData.frame_url;
       dlBtn.href = currentResultData.frame_url;
@@ -665,14 +739,12 @@
     if (shareBtn) shareBtn.disabled = true;
 
     try {
-      // Share Story 1080x1920 by default if on photostrip/story for best Instagram Story fit, or GIF if on GIF tab
+      // Photostrip/Frame otomatis menggunakan versi 1080x1920 dengan background blur agar pas untuk IG Story!
       const isGif = activeResultTab === 'gif';
       const targetUrl = isGif
         ? currentResultData.gif_url
-        : (activeResultTab === 'story' ? currentResultData.story_url : currentResultData.frame_url);
-      const filename = isGif
-        ? 'christmas-loop.gif'
-        : (activeResultTab === 'story' ? 'christmas-story-ig.jpg' : 'christmas-photostrip.jpg');
+        : (currentResultData.story_url || currentResultData.frame_url);
+      const filename = isGif ? 'christmas-loop.gif' : 'christmas-story-blur.jpg';
       const mimeType = isGif ? 'image/gif' : 'image/jpeg';
 
       const resp = await fetch(targetUrl);

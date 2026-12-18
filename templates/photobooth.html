@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='8') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='9') }}">
 </head>
 <body>
   <!-- Layered Falling Snow Canvas -->
@@ -96,6 +96,47 @@
     <div class="snow-hill hill-1"></div>
     <div class="snow-hill hill-2"></div>
   </div>
+
+  <!-- ======================================================================= -->
+  <!-- STAGE 0 (KHUSUS HP): GOOGLE LOGIN OPSIONAL + TOMBOL SKIP                -->
+  <!-- ======================================================================= -->
+  <section class="stage-view mobile-login-stage" id="mobile-login-stage" hidden>
+    <div class="mobile-login-card">
+      <div class="candy-stripe-top" aria-hidden="true"></div>
+      <div class="mobile-login-body">
+        <div class="mobile-login-tree" aria-hidden="true">
+          <svg viewBox="0 0 90 110" width="84" height="102">
+            <rect x="38" y="88" width="14" height="16" rx="2" fill="#78350f"/>
+            <polygon points="45,14 20,50 30,50 12,88 78,88 60,50 70,50" fill="#16a34a"/>
+            <polygon points="45,14 45,88 78,88 60,50 70,50" fill="#22c55e"/>
+            <circle cx="38" cy="46" r="4.5" fill="#ef4444" class="twinkle t1"/>
+            <circle cx="52" cy="56" r="4.5" fill="#fde047" class="twinkle t2"/>
+            <circle cx="32" cy="72" r="5" fill="#ffffff" class="twinkle t3"/>
+            <circle cx="58" cy="74" r="5" fill="#ef4444" class="twinkle t1"/>
+            <polygon points="45,4 48,11 55,12 50,16 51,23 45,19 39,23 40,16 35,12 42,11" fill="#facc15"/>
+          </svg>
+        </div>
+
+        <span class="studio-eyebrow">CHRISTMAS PHOTOBOOTH 2026</span>
+        <h1>Selamat Natal!</h1>
+        <p class="mobile-login-desc">Masuk dengan akun Google agar link hasil foto Google Drive langsung dikirim otomatis ke emailmu.</p>
+
+        <button class="mobile-google-btn" id="btn-mobile-google-login" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+            <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.1 7.4 24 12 24z"/>
+          </svg>
+          <span>MASUK DENGAN GOOGLE</span>
+        </button>
+
+        <button class="mobile-skip-btn" id="btn-mobile-skip-login" type="button">
+          <span>SKIP &mdash; LANGSUNG FOTO &rarr;</span>
+        </button>
+      </div>
+    </div>
+  </section>
 
   <!-- ======================================================================= -->
   <!-- STAGE 1: PURE INSTANT LIVE CHRISTMAS MIRROR (TANPA BAR ATAS / BAWAH)    -->
@@ -258,7 +299,6 @@
           <div class="showcase-tabs" id="showcase-tabs">
             <button type="button" class="tab-btn active" data-tab="frame">PHOTOSTRIP</button>
             <button type="button" class="tab-btn" data-tab="gif">GIF NATAL</button>
-            <button type="button" class="tab-btn" data-tab="story">STORY IG</button>
           </div>
 
           <div class="showcase-viewport">
@@ -308,9 +348,24 @@
     </div>
   </section>
 
-  <!-- PROCESSING LOADER MODAL (Flat Solid 2D Spinning Star + Falling Snow, No Percentage!) -->
+  <!-- PROCESSING LOADER MODAL (Non-Red Snowy Frost Gradient + Ornaments + Flat Solid 2D Bouncing Star!) -->
   <div class="modal-backdrop" id="processing-modal" hidden>
     <div class="modal-card processing-card">
+      <!-- Festive Corner Ornaments inside Loading Card -->
+      <div class="loader-ornaments" aria-hidden="true">
+        <div class="lo-bauble lo-left">
+          <span class="lo-wire"></span>
+          <span class="lo-ball lo-gold"></span>
+        </div>
+        <div class="lo-bauble lo-right">
+          <span class="lo-wire"></span>
+          <span class="lo-ball lo-green"></span>
+        </div>
+        <!-- Soft decorative corner snowflakes -->
+        <svg class="lo-snow-corner lo-sc-1" viewBox="0 0 40 40" width="38" height="38"><g stroke="#93c5fd" stroke-width="2.4" stroke-linecap="round"><line x1="20" y1="4" x2="20" y2="36"/><line x1="6" y1="12" x2="34" y2="28"/><line x1="34" y1="12" x2="6" y2="28"/></g></svg>
+        <svg class="lo-snow-corner lo-sc-2" viewBox="0 0 40 40" width="32" height="32"><g stroke="#86efac" stroke-width="2.4" stroke-linecap="round"><line x1="20" y1="4" x2="20" y2="36"/><line x1="6" y1="12" x2="34" y2="28"/><line x1="34" y1="12" x2="6" y2="28"/></g></svg>
+      </div>
+
       <!-- Animated Falling Snowflakes inside Loading Card -->
       <div class="loader-snow-layer" aria-hidden="true">
         <span class="l-flake f1"></span>
@@ -323,19 +378,14 @@
         <span class="l-flake f8"></span>
       </div>
 
-      <div class="star-spinner-stage" aria-hidden="true">
-        <div class="star-orbit">
-          <span class="mini-sparkle s1"></span>
-          <span class="mini-sparkle s2"></span>
-          <span class="mini-sparkle s3"></span>
-          <span class="mini-sparkle s4"></span>
-        </div>
-        <!-- Pure Solid 2D Flat Christmas Star -->
-        <svg class="spinning-christmas-star" viewBox="0 0 120 120" width="104" height="104">
+      <!-- Pure Flat Solid 2D Bouncing Golden Star -->
+      <div class="star-bounce-stage" aria-hidden="true">
+        <svg class="bouncing-christmas-star" viewBox="0 0 120 120" width="96" height="96">
           <polygon
             points="60,8 74,42 111,44 82,66 91,103 60,82 29,103 38,66 9,44 46,42"
             fill="#facc15"/>
         </svg>
+        <span class="star-bounce-shadow"></span>
       </div>
 
       <span class="studio-eyebrow">MERACIK KADO NATALMU</span>
@@ -398,17 +448,21 @@
     </div>
   </div>
 
-  <!-- Hidden Utilities -->
+  <!-- Hidden Utilities (Zero Toast Popups!) -->
   <canvas id="capture-canvas" hidden></canvas>
   <input id="photo-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     window.CHRISTMAS_FRAMES = {{ frames | tojson }};
     window.CHRISTMAS_STYLES = {{ styles | tojson }};
     window.CHRISTMAS_DRIVE_STATUS = {{ drive_status | tojson }};
     window.CHRISTMAS_AI_STATUS = {{ ai_status | tojson }};
+    window.CHRISTMAS_SUPABASE = {
+      url: {{ supabase_url | tojson }},
+      anonKey: {{ supabase_anon_key | tojson }}
+    };
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='7') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='9') }}"></script>
 </body>
 </html>
