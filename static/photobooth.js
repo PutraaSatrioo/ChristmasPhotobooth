@@ -219,7 +219,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Camera Initialization (Starts Immediately on Page Load!)
+  // Camera Initialization (Compatible across iOS Safari, Android Chrome & Desktop!)
   // ---------------------------------------------------------------------------
   async function startCamera() {
     const retryBtn = document.getElementById('camera-retry');
@@ -227,24 +227,39 @@
     const msg = document.getElementById('camera-status-message');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (title) title.textContent = 'Kamera Tidak Tersedia';
-      if (msg) msg.textContent = 'Klik "Unggah 3 Foto" di kanan atas untuk langsung membuat Photostrip Natal.';
+      if (msg) msg.textContent = 'Pastikan halaman dibuka lewat HTTPS atau localhost dan izinkan akses kamera.';
       return;
     }
-    try {
-      cameraStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: false,
-      });
+
+    const constraintFallbacks = [
+      { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: { facingMode: 'user' }, audio: false },
+      { video: true, audio: false },
+    ];
+
+    let stream = null;
+    for (const constraints of constraintFallbacks) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (_) {}
+    }
+
+    if (stream) {
+      cameraStream = stream;
       video.srcObject = cameraStream;
+      video.setAttribute('playsinline', '');
+      video.setAttribute('webkit-playsinline', '');
+      video.muted = true;
       await video.play().catch(() => {});
       video.hidden = false;
       if (cameraPlaceholder) cameraPlaceholder.hidden = true;
       if (retryBtn) retryBtn.hidden = true;
       applyStyleVisuals();
-    } catch (_) {
+    } else {
       cameraStream = null;
       if (title) title.textContent = 'Izinkan Akses Kamera';
-      if (msg) msg.textContent = 'Aktifkan izin kamera untuk melihat preview langsung, atau klik "Unggah 3 Foto".';
+      if (msg) msg.textContent = 'Ketuk tombol di bawah dan izinkan akses kamera agar Photobooth siap digunakan.';
       if (retryBtn) retryBtn.hidden = false;
     }
   }
@@ -619,26 +634,96 @@
     });
     const img = document.getElementById('result-active-img');
     const dlBtn = document.getElementById('btn-download-active');
+    const dlLabel = document.getElementById('btn-download-label');
     if (tab === 'gif') {
       img.src = currentResultData.gif_url;
       dlBtn.href = currentResultData.gif_url;
       dlBtn.download = 'christmas-loop.gif';
-      dlBtn.textContent = 'UNDUH GIF SALJU';
+      if (dlLabel) dlLabel.textContent = 'UNDUH GIF';
     } else if (tab === 'story') {
       img.src = currentResultData.story_url;
       dlBtn.href = currentResultData.story_url;
       dlBtn.download = 'christmas-story.jpg';
-      dlBtn.textContent = 'UNDUH STORY 1080×1920';
+      if (dlLabel) dlLabel.textContent = 'UNDUH STORY';
     } else {
       img.src = currentResultData.frame_url;
       dlBtn.href = currentResultData.frame_url;
       dlBtn.download = 'christmas-frame.jpg';
-      dlBtn.textContent = 'UNDUH PHOTOSTRIP NATAL';
+      if (dlLabel) dlLabel.textContent = 'UNDUH FOTO';
     }
   }
 
   document.querySelectorAll('#showcase-tabs .tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchResultTab(btn.dataset.tab));
+  });
+
+  // Direct Share to Instagram (Web Share API Level 2 on iOS/Android + clean download fallback)
+  async function shareActiveToInstagram() {
+    if (!currentResultData) return;
+    const shareBtn = document.getElementById('btn-share-ig');
+    const origHtml = shareBtn ? shareBtn.innerHTML : '';
+    if (shareBtn) shareBtn.disabled = true;
+
+    try {
+      // Share Story 1080x1920 by default if on photostrip/story for best Instagram Story fit, or GIF if on GIF tab
+      const isGif = activeResultTab === 'gif';
+      const targetUrl = isGif
+        ? currentResultData.gif_url
+        : (activeResultTab === 'story' ? currentResultData.story_url : currentResultData.frame_url);
+      const filename = isGif
+        ? 'christmas-loop.gif'
+        : (activeResultTab === 'story' ? 'christmas-story-ig.jpg' : 'christmas-photostrip.jpg');
+      const mimeType = isGif ? 'image/gif' : 'image/jpeg';
+
+      const resp = await fetch(targetUrl);
+      const blob = await resp.blob();
+      const file = new File([blob], filename, { type: mimeType });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Christmas Photobooth 2026',
+          text: 'Merry Christmas 2026!',
+        });
+        notify('Pilih Instagram Stories atau Feed untuk membagikan fotomu!');
+        return;
+      }
+
+      // Fallback for browsers without Web Share file support (e.g., Desktop or some WebViews)
+      const dlLink = document.createElement('a');
+      dlLink.href = URL.createObjectURL(blob);
+      dlLink.download = filename;
+      document.body.appendChild(dlLink);
+      dlLink.click();
+      dlLink.remove();
+      setTimeout(() => URL.revokeObjectURL(dlLink.href), 5000);
+
+      const isMobileUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      if (isMobileUA) {
+        notify('Foto tersimpan! Membuka Instagram...');
+        setTimeout(() => { window.location.href = 'instagram://story-camera'; }, 450);
+      } else {
+        notify('Foto tersimpan ke perangkat! Siap diunggah ke Instagram.');
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // user cancelled share sheet
+      notify('Ketuk tombol UNDUH untuk simpan foto lalu bagikan ke Instagram.');
+    } finally {
+      if (shareBtn) {
+        shareBtn.disabled = false;
+        if (origHtml) shareBtn.innerHTML = origHtml;
+      }
+    }
+  }
+
+  document.getElementById('btn-share-ig')?.addEventListener('click', shareActiveToInstagram);
+
+  // Mobile 1-Frame QR Overlay Drawer Toggle
+  document.getElementById('btn-mobile-open-qr')?.addEventListener('click', () => {
+    document.getElementById('result-qr-card')?.classList.add('is-mobile-open');
+  });
+  document.getElementById('btn-mobile-close-qr')?.addEventListener('click', () => {
+    document.getElementById('result-qr-card')?.classList.remove('is-mobile-open');
   });
 
   function renderHeroQr() {
@@ -845,6 +930,7 @@
   // Start New Session -> Directly back to Live Camera Mirror!
   document.getElementById('btn-new-session')?.addEventListener('click', () => {
     clearTimeout(bgDrivePollTimer);
+    document.getElementById('result-qr-card')?.classList.remove('is-mobile-open');
     capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });
     capturedShots = [null, null, null];
     currentJobId = null;

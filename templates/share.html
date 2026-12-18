@@ -2,113 +2,234 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#991b1b">
-  <title>Unduh Foto Natal &mdash; {{ guest_name }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e11d2a">
+  <title>Hasil Foto Natal &mdash; Christmas Photobooth</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500;600&family=DM+Sans:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
       font-family: 'DM Sans', system-ui, sans-serif;
-      background: linear-gradient(160deg, #8b151c 0%, #b91c1c 45%, #7f1d1d 100%);
-      color: #fff;
-      padding: 20px 16px 40px;
+      background: linear-gradient(180deg, #e11d2a 0%, #ef4444 50%, #f87171 85%, #ffe4e6 100%);
+      color: #2c1417;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .page-wrap {
+      width: 100%;
+      height: 100%;
+      padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
     }
     .card {
+      width: 100%;
       max-width: 520px;
-      margin: 0 auto;
-      background: #fffdfb;
-      color: #2b1315;
-      border-radius: 24px;
-      padding: 24px 20px;
-      box-shadow: 0 24px 60px rgba(45, 5, 10, 0.35);
-      border: 3px solid rgba(254, 240, 138, 0.7);
+      height: 100%;
+      background: #ffffff;
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(153, 27, 27, 0.28);
+      border: 3px solid #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .candy {
+      height: 7px;
+      flex: 0 0 7px;
+      background: repeating-linear-gradient(-45deg, #dc2626 0 12px, #fff 12px 24px, #16a34a 24px 30px, #fff 30px 42px);
+    }
+    .head {
+      padding: 10px 14px 6px;
       text-align: center;
+      flex: 0 0 auto;
     }
     .eyebrow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      color: #166534;
-      text-transform: uppercase;
-      margin: 0 0 6px;
+      font-family: 'DM Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #15803d;
+      margin: 0;
     }
     h1 {
       font-family: 'Playfair Display', Georgia, serif;
-      font-size: 28px;
-      color: #991b1b;
-      margin: 0 0 6px;
+      font-size: 21px;
+      color: #dc2626;
+      margin: 2px 0 0;
     }
-    .sub { font-size: 14px; color: #6b4246; margin: 0 0 20px; }
-    .preview-grid {
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 6px 12px;
+      flex: 0 0 auto;
+    }
+    .tab-btn {
+      flex: 1 1 0;
+      padding: 7px 6px;
+      border-radius: 999px;
+      border: 1.5px solid #fca5a5;
+      background: #ffffff;
+      color: #b91c1c;
+      font-family: 'DM Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .viewport {
+      flex: 1 1 0;
+      min-height: 0;
+      margin: 0 12px;
+      border-radius: 14px;
+      background: radial-gradient(circle at center, #fff5f5 0%, #fee2e2 100%);
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-      margin-bottom: 20px;
+      place-items: center;
+      padding: 10px;
+      overflow: hidden;
     }
-    .media-box {
-      background: #fef2f2;
-      border: 1.5px solid #fecaca;
-      border-radius: 16px;
-      padding: 12px;
-    }
-    .media-box img {
-      width: 100%;
-      max-height: 460px;
+    .viewport img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
       object-fit: contain;
       border-radius: 10px;
-      display: block;
-      margin: 0 auto 10px;
+      box-shadow: 0 10px 28px rgba(153, 27, 27, 0.22);
+    }
+    .actions {
+      padding: 10px 12px 12px;
+      display: grid;
+      grid-template-columns: 1.15fr 1.25fr 0.65fr;
+      gap: 8px;
+      flex: 0 0 auto;
     }
     .btn {
+      height: 44px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 12.5px;
+      text-decoration: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 100%;
-      padding: 13px 18px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 14px;
-      text-decoration: none;
-      margin-top: 8px;
-      transition: transform 0.15s ease;
+      gap: 6px;
+      border: none;
+      cursor: pointer;
     }
-    .btn:active { transform: scale(0.98); }
-    .btn-red { background: #b91c1c; color: #fff; }
-    .btn-green { background: #166534; color: #fff; }
-    .btn-outline { background: #fff; color: #991b1b; border: 2px solid #b91c1c; }
+    .btn-red { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .btn-ig { background: linear-gradient(135deg, #f58529 0%, #dd2a7b 52%, #8134af 100%); color: #fff; }
+    .btn-zip { background: #fff; color: #b91c1c; border: 2px solid #dc2626; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2c1417;
+      color: #fff;
+      border: 2px solid #fef08a;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 50;
+    }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <p class="eyebrow">Christmas Photobooth 2026</p>
-    <h1>Selamat Natal, {{ guest_name }}!</h1>
-    <p class="sub">Gaya: <strong>{{ style_name }}</strong> &middot; Simpan semua foto Natalmu langsung ke galeri HP.</p>
-
-    {% if drive_url %}
-    <a class="btn btn-green" href="{{ drive_url }}" target="_blank" rel="noopener">BUKA FOLDER GOOGLE DRIVE</a>
-    {% endif %}
-
-    <div class="preview-grid">
-      <div class="media-box">
-        <img src="/results/{{ job_id }}/christmas-frame.jpg" alt="Photostrip Natal">
-        <a class="btn btn-red" href="/results/{{ job_id }}/christmas-frame.jpg" download="christmas-frame.jpg">UNDUH PHOTOSTRIP NATAL</a>
+  <div class="page-wrap">
+    <div class="card">
+      <div class="candy"></div>
+      <div class="head">
+        <p class="eyebrow">CHRISTMAS PHOTOBOOTH 2026</p>
+        <h1>Selamat Natal!</h1>
       </div>
-      <div class="media-box">
-        <img src="/results/{{ job_id }}/christmas-loop.gif" alt="GIF Animasi Salju">
-        <a class="btn btn-red" href="/results/{{ job_id }}/christmas-loop.gif" download="christmas-loop.gif">UNDUH GIF ANIMASI SALJU</a>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="frame">PHOTOSTRIP</button>
+        <button type="button" class="tab-btn" data-tab="gif">GIF NATAL</button>
+        <button type="button" class="tab-btn" data-tab="story">STORY IG</button>
       </div>
-      <div class="media-box">
-        <img src="/results/{{ job_id }}/christmas-story.jpg" alt="Story Natal 1080x1920">
-        <a class="btn btn-green" href="/results/{{ job_id }}/christmas-story.jpg" download="christmas-story.jpg">UNDUH STORY (IG / WA)</a>
+
+      <div class="viewport">
+        <img id="preview-img" src="/results/{{ job_id }}/christmas-frame.jpg" alt="Hasil Foto Natal">
+      </div>
+
+      <div class="actions">
+        <a id="btn-dl" class="btn btn-red" href="/results/{{ job_id }}/christmas-frame.jpg" download="christmas-frame.jpg">UNDUH</a>
+        <button id="btn-ig" class="btn btn-ig" type="button">SHARE IG</button>
+        <a class="btn btn-zip" href="/results/{{ job_id }}/christmas-semua-foto.zip" download="christmas-semua-foto.zip">ZIP</a>
       </div>
     </div>
-
-    <a class="btn btn-outline" href="/results/{{ job_id }}/christmas-semua-foto.zip" download="christmas-semua-foto.zip">UNDUH SEMUA FOTO (.ZIP)</a>
   </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script>
+    const media = {
+      frame: { url: '/results/{{ job_id }}/christmas-frame.jpg', name: 'christmas-frame.jpg', mime: 'image/jpeg', label: 'UNDUH FOTO' },
+      gif:   { url: '/results/{{ job_id }}/christmas-loop.gif',  name: 'christmas-loop.gif',  mime: 'image/gif',  label: 'UNDUH GIF' },
+      story: { url: '/results/{{ job_id }}/christmas-story.jpg', name: 'christmas-story.jpg', mime: 'image/jpeg', label: 'UNDUH STORY' },
+    };
+    let activeKey = 'frame';
+    const imgEl = document.getElementById('preview-img');
+    const dlEl = document.getElementById('btn-dl');
+    const toastEl = document.getElementById('toast');
+    let tmr = null;
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      clearTimeout(tmr);
+      tmr = setTimeout(() => { toastEl.hidden = true; }, 3000);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeKey = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        const m = media[activeKey];
+        imgEl.src = m.url;
+        dlEl.href = m.url;
+        dlEl.download = m.name;
+        dlEl.textContent = m.label;
+      });
+    });
+
+    document.getElementById('btn-ig').addEventListener('click', async () => {
+      const m = media[activeKey];
+      try {
+        const res = await fetch(m.url);
+        const blob = await res.blob();
+        const file = new File([blob], m.name, { type: m.mime });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Christmas Photobooth 2026', text: 'Merry Christmas 2026!' });
+          toast('Pilih Instagram Stories atau Feed untuk membagikan!');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = m.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast('Foto tersimpan! Membuka Instagram...');
+        setTimeout(() => { window.location.href = 'instagram://story-camera'; }, 450);
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        toast('Ketuk UNDUH untuk menyimpan lalu unggah ke Instagram.');
+      }
+    });
+  </script>
 </body>
 </html>
