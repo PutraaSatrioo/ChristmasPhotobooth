@@ -1,9 +1,15 @@
 """Google Drive uploader (Pixora GAS Webhook + OAuth API) and QR Code generator for Christmas Photobooth."""
 import base64
+import contextlib
 import io
 import json
 import os
+import queue
+import random
+import socket
 import sys
+import threading
+import time
 import traceback
 
 import qrcode
@@ -15,6 +21,240 @@ TOKEN_FILE = os.path.join(ROOT, 'token.json')
 CONFIG_FILE = os.path.join(ROOT, 'gdrive_config.json')
 DEFAULT_PIXORA_FOLDER_ID = '1UGrNGDPlzmXrKb9IHTIW5jhSZ_G0kbUC'
 SCOPES = ['https://www.googleapis.com/auth/drive']
+
+# Concurrency, pacing, OAuth serialization, and FIFO upload queue controls
+GDRIVE_MAX_CONCURRENT = max(1, int(os.environ.get('GDRIVE_MAX_CONCURRENT', '2')))
+GDRIVE_STAGGER_SECONDS = float(os.environ.get('GDRIVE_STAGGER_SECONDS', '0.2'))
+
+_OAUTH_LOCK = threading.Lock()
+_DRIVE_SEMAPHORE = threading.BoundedSemaphore(GDRIVE_MAX_CONCURRENT)
+_DRIVE_PACE_LOCK = threading.Lock()
+_LAST_DRIVE_START = 0.0
+_DRIVE_SLOT_LOCAL = threading.local()
+
+_RETRY_STATS_LOCK = threading.Lock()
+_RETRY_TOTAL_COUNT = 0
+
+
+def _record_retry():
+    global _RETRY_TOTAL_COUNT
+    with _RETRY_STATS_LOCK:
+        _RETRY_TOTAL_COUNT += 1
+
+
+def _get_retry_count():
+    with _RETRY_STATS_LOCK:
+        return _RETRY_TOTAL_COUNT
+
+
+def _pace_drive_start():
+    """Enforce gentle spacing between consecutive Google Drive write bursts."""
+    global _LAST_DRIVE_START
+    stagger = max(0.0, float(GDRIVE_STAGGER_SECONDS))
+    if stagger <= 0.0:
+        return
+    with _DRIVE_PACE_LOCK:
+        now = time.monotonic()
+        wait = (_LAST_DRIVE_START + stagger) - now
+        if wait > 0.0:
+            time.sleep(wait)
+        _LAST_DRIVE_START = time.monotonic()
+
+
+@contextlib.contextmanager
+def _drive_write_slot():
+    """Bounded concurrency gate + stagger pacing for Google Drive write pipelines."""
+    depth = getattr(_DRIVE_SLOT_LOCAL, 'depth', 0)
+    if depth > 0:
+        _DRIVE_SLOT_LOCAL.depth = depth + 1
+        try:
+            yield
+        finally:
+            _DRIVE_SLOT_LOCAL.depth = depth
+        return
+
+    _DRIVE_SEMAPHORE.acquire()
+    _DRIVE_SLOT_LOCAL.depth = 1
+    try:
+        _pace_drive_start()
+        yield
+    finally:
+        _DRIVE_SLOT_LOCAL.depth = 0
+        _DRIVE_SEMAPHORE.release()
+
+
+def _extract_http_status(exc):
+    status = getattr(getattr(exc, 'resp', None), 'status', None)
+    if status is None:
+        status = getattr(getattr(exc, 'response', None), 'status_code', None)
+    if status is None:
+        status = getattr(exc, 'status_code', None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_retryable_drive_error(exc):
+    """Return True if exc represents a transient rate-limit, server, or network error."""
+    if isinstance(exc, (TimeoutError, ConnectionError, socket.timeout)):
+        return True
+    exc_name = type(exc).__name__
+    if exc_name in (
+        'Timeout',
+        'ReadTimeout',
+        'ConnectTimeout',
+        'ConnectionError',
+        'ChunkedEncodingError',
+        'SSLError',
+    ):
+        return True
+
+    status = _extract_http_status(exc)
+    if status in (429, 500, 502, 503, 504):
+        return True
+    if status == 403:
+        content = getattr(exc, 'content', None)
+        if isinstance(content, bytes):
+            content = content.decode('utf-8', errors='replace')
+        elif content is None:
+            resp = getattr(exc, 'response', None)
+            content = getattr(resp, 'text', '') if resp is not None else ''
+        text = f'{content or ""} {exc}'.lower()
+        if any(
+            marker in text
+            for marker in (
+                'ratelimitexceeded',
+                'userratelimitexceeded',
+                'sharingratelimitexceeded',
+                'rate limit',
+            )
+        ):
+            return True
+    return False
+
+
+def _execute_with_retry(fn, *, max_attempts=4, base_delay=0.8):
+    """Execute a Google Drive API call with exponential backoff + jitter on transient errors."""
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            if attempt >= attempts or not _is_retryable_drive_error(exc):
+                raise
+            _record_retry()
+            delay = max(0.0, float(base_delay)) * (2 ** (attempt - 1))
+            jitter = random.uniform(0.0, max(0.01, float(base_delay) * 0.5)) if base_delay > 0 else 0.0
+            sleep_for = delay + jitter
+            resp = getattr(exc, 'resp', None)
+            if isinstance(resp, dict) or hasattr(resp, 'get'):
+                retry_after = resp.get('retry-after') or resp.get('Retry-After')
+                if retry_after is not None:
+                    try:
+                        sleep_for = max(sleep_for, min(30.0, float(retry_after)))
+                    except (TypeError, ValueError):
+                        pass
+            print(
+                f'[Google Drive Retry] Attempt {attempt}/{attempts} failed ({_google_api_error(exc)}); '
+                f'retrying in {sleep_for:.2f}s...',
+                file=sys.stderr,
+            )
+            if sleep_for > 0:
+                time.sleep(sleep_for)
+
+
+class DriveUploadQueue:
+    """FIFO background upload queue with bounded daemon workers started lazily on first enqueue."""
+
+    def __init__(self, max_concurrent=None):
+        self._explicit_max_concurrent = max_concurrent
+        self._queue = queue.Queue()
+        self._lock = threading.Lock()
+        self._workers = []
+        self._started = False
+        self._queued = 0
+        self._active = 0
+        self._completed = 0
+        self._failed = 0
+
+    @property
+    def max_concurrent(self):
+        val = self._explicit_max_concurrent if self._explicit_max_concurrent is not None else GDRIVE_MAX_CONCURRENT
+        return max(1, int(val))
+
+    def _ensure_workers_locked(self):
+        if self._started:
+            return
+        self._started = True
+        worker_count = self.max_concurrent
+        for idx in range(worker_count):
+            t = threading.Thread(
+                target=self._worker_loop,
+                name=f'gdrive-upload-worker-{idx + 1}',
+                daemon=True,
+            )
+            t.start()
+            self._workers.append(t)
+
+    def _worker_loop(self):
+        while True:
+            item = self._queue.get()
+            label, fn, args, kwargs = item
+            with self._lock:
+                self._queued = max(0, self._queued - 1)
+                self._active += 1
+            try:
+                result = fn(*args, **kwargs)
+                is_failed = isinstance(result, dict) and result.get('success') is False
+                with self._lock:
+                    if is_failed:
+                        self._failed += 1
+                    else:
+                        self._completed += 1
+            except Exception as exc:
+                print(f'[DriveUploadQueue] Task "{label}" failed: {exc}', file=sys.stderr)
+                with self._lock:
+                    self._failed += 1
+            finally:
+                with self._lock:
+                    self._active = max(0, self._active - 1)
+                self._queue.task_done()
+
+    def enqueue(self, label, fn, *args, **kwargs):
+        with self._lock:
+            self._ensure_workers_locked()
+            self._queued += 1
+            queued_now = self._queued
+        self._queue.put((str(label or 'drive-task'), fn, args, kwargs))
+        return {'queued': queued_now, 'label': str(label or 'drive-task')}
+
+    def join(self):
+        self._queue.join()
+
+    def get_stats(self):
+        with self._lock:
+            return {
+                'queued': self._queued,
+                'active': self._active,
+                'completed': self._completed,
+                'failed': self._failed,
+                'retried': _get_retry_count(),
+                'max_concurrent': self.max_concurrent,
+            }
+
+
+DRIVE_UPLOAD_QUEUE = DriveUploadQueue()
+
+
+def enqueue_drive_task(label, fn, *args, **kwargs):
+    """Enqueue a Drive upload/email task into the FIFO background DriveUploadQueue."""
+    return DRIVE_UPLOAD_QUEUE.enqueue(label, fn, *args, **kwargs)
+
+
+def get_drive_queue_stats():
+    """Return current FIFO Google Drive upload queue stats."""
+    return DRIVE_UPLOAD_QUEUE.get_stats()
 
 
 def get_parent_folder_id():
@@ -86,49 +326,60 @@ def generate_qr_base64(url, fill_color='#7f1d1d', back_color='#ffffff'):
 
 
 def _get_oauth_credentials():
-    """Load saved OAuth credentials (from Pixora token.json / env) or run local OAuth flow."""
+    """Load saved OAuth credentials (from Pixora token.json / env) or run local OAuth flow (thread-safe)."""
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    credentials = None
-    tmp_token_file = '/tmp/token.json' if os.environ.get('VERCEL') else TOKEN_FILE
-    token_env = os.environ.get('GDRIVE_TOKEN_JSON', '').strip()
+    with _OAUTH_LOCK:
+        credentials = None
+        tmp_token_file = '/tmp/token.json' if os.environ.get('VERCEL') else TOKEN_FILE
+        token_env = os.environ.get('GDRIVE_TOKEN_JSON', '').strip()
 
-    if os.path.isfile(tmp_token_file):
-        credentials = Credentials.from_authorized_user_file(tmp_token_file, SCOPES)
-    elif os.path.isfile(TOKEN_FILE):
-        credentials = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
-    elif token_env:
-        cleaned = token_env.strip().strip('"').strip("'")
-        if not cleaned.startswith('{'):
+        if os.path.isfile(tmp_token_file):
+            credentials = Credentials.from_authorized_user_file(tmp_token_file, SCOPES)
+        elif os.path.isfile(TOKEN_FILE):
+            credentials = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+        elif token_env:
+            cleaned = token_env.strip().strip('"').strip("'")
+            if not cleaned.startswith('{'):
+                try:
+                    cleaned = base64.b64decode(cleaned).decode('utf-8')
+                except Exception:
+                    pass
+            credentials = Credentials.from_authorized_user_info(json.loads(cleaned), SCOPES)
+
+        refreshed = False
+        if credentials and (credentials.expired or not credentials.valid) and credentials.refresh_token:
+            credentials.refresh(Request())
+            refreshed = True
+
+        if not credentials or not credentials.valid:
+            if os.environ.get('VERCEL'):
+                if not token_env:
+                    raise RuntimeError('GDRIVE_TOKEN_JSON belum diisi di Vercel Environment Variables.')
+                raise RuntimeError('Token OAuth Google Drive di GDRIVE_TOKEN_JSON tidak valid atau sudah dicabut.')
+            if not os.path.isfile(OAUTH_CLIENT_FILE):
+                raise FileNotFoundError(
+                    'File client_secret.json atau token.json belum ada, dan GAS_WEBHOOK_URL belum terisi.'
+                )
+            flow = InstalledAppFlow.from_client_secrets_file(OAUTH_CLIENT_FILE, SCOPES)
+            credentials = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True)
+            refreshed = True
+
+        if refreshed or not os.path.isfile(tmp_token_file):
             try:
-                cleaned = base64.b64decode(cleaned).decode('utf-8')
-            except Exception:
-                pass
-        credentials = Credentials.from_authorized_user_info(json.loads(cleaned), SCOPES)
-
-    if credentials and (credentials.expired or not credentials.valid) and credentials.refresh_token:
-        credentials.refresh(Request())
-
-    if not credentials or not credentials.valid:
-        if os.environ.get('VERCEL'):
-            if not token_env:
-                raise RuntimeError('GDRIVE_TOKEN_JSON belum diisi di Vercel Environment Variables.')
-            raise RuntimeError('Token OAuth Google Drive di GDRIVE_TOKEN_JSON tidak valid atau sudah dicabut.')
-        if not os.path.isfile(OAUTH_CLIENT_FILE):
-            raise FileNotFoundError(
-                'File client_secret.json atau token.json belum ada, dan GAS_WEBHOOK_URL belum terisi.'
-            )
-        flow = InstalledAppFlow.from_client_secrets_file(OAUTH_CLIENT_FILE, SCOPES)
-        credentials = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True)
-
-    try:
-        with open(tmp_token_file, 'w', encoding='utf-8') as token_file:
-            token_file.write(credentials.to_json())
-    except OSError:
-        pass
-    return credentials
+                tmp_write_path = f'{tmp_token_file}.tmp'
+                with open(tmp_write_path, 'w', encoding='utf-8') as token_file:
+                    token_file.write(credentials.to_json())
+                os.replace(tmp_write_path, tmp_token_file)
+            except OSError:
+                try:
+                    with open(tmp_token_file, 'w', encoding='utf-8') as token_file:
+                        token_file.write(credentials.to_json())
+                except OSError:
+                    pass
+        return credentials
 
 
 def _google_api_error(exc):
@@ -274,8 +525,13 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
         'base64': primary['base64'],
         'files': files_payload,
     }
-    response = requests.post(webhook_url, json=payload, timeout=90)
-    response.raise_for_status()
+    def _post_webhook():
+        response = requests.post(webhook_url, json=payload, timeout=90)
+        response.raise_for_status()
+        return response
+
+    with _drive_write_slot():
+        response = _execute_with_retry(_post_webhook)
     data = response.json()
     drive_url = (
         data.get('viewUrl')
@@ -298,6 +554,41 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
     }
 
 
+def _upload_file_with_retry(service, folder_id, file_path, filename, mimetype, resumable=True):
+    """Upload a single file to Google Drive with retry and fresh MediaFileUpload per attempt."""
+    from googleapiclient.http import MediaFileUpload
+
+    def _do_upload():
+        metadata = {'name': filename, 'parents': [folder_id]}
+        media = MediaFileUpload(file_path, mimetype=mimetype, resumable=resumable)
+        return service.files().create(body=metadata, media_body=media, fields='id').execute()
+
+    return _execute_with_retry(_do_upload)
+
+
+def share_folder_with_email(folder_id, recipient_email, guest_name, drive_url=''):
+    """Share an existing Drive folder with a guest email via Google Drive notification (rate-limited & retried)."""
+    clean_email = (recipient_email or '').strip()
+    if not folder_id or not clean_email or '@' not in clean_email:
+        return False
+    from googleapiclient.discovery import build
+
+    with _drive_write_slot():
+        service = build('drive', 'v3', credentials=_get_oauth_credentials())
+        _execute_with_retry(
+            lambda: service.permissions().create(
+                fileId=folder_id,
+                body={'type': 'user', 'role': 'reader', 'emailAddress': clean_email},
+                sendNotificationEmail=True,
+                emailMessage=(
+                    f'Selamat Natal {guest_name}! Foto Christmas Photobooth kamu sudah siap. '
+                    f'Buka folder Google Drive ini untuk mengunduh semua fotomu: {drive_url}'
+                ),
+            ).execute()
+        )
+    return True
+
+
 def create_session_folder_and_upload_primary(job_id, job_path, guest_name):
     """
     Phase 1 (Fast QR): Create public Drive folder + upload ONLY primary photostrip first,
@@ -310,30 +601,34 @@ def create_session_folder_and_upload_primary(job_id, job_path, guest_name):
 
     try:
         from googleapiclient.discovery import build
-        from googleapiclient.http import MediaFileUpload
 
-        service = build('drive', 'v3', credentials=_get_oauth_credentials())
-        folder_metadata = {
-            'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
-            'mimeType': 'application/vnd.google-apps.folder',
-            'parents': [parent_id],
-        }
-        folder = service.files().create(body=folder_metadata, fields='id').execute()
-        folder_id = folder['id']
+        with _drive_write_slot():
+            service = build('drive', 'v3', credentials=_get_oauth_credentials())
+            folder_metadata = {
+                'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
+                'mimeType': 'application/vnd.google-apps.folder',
+                'parents': [parent_id],
+            }
+            folder = _execute_with_retry(
+                lambda: service.files().create(body=folder_metadata, fields='id').execute()
+            )
+            folder_id = folder['id']
 
-        service.permissions().create(
-            fileId=folder_id,
-            body={'type': 'anyone', 'role': 'reader'},
-        ).execute()
+            _execute_with_retry(
+                lambda: service.permissions().create(
+                    fileId=folder_id,
+                    body={'type': 'anyone', 'role': 'reader'},
+                ).execute()
+            )
 
-        # Upload primary photostrip immediately (~200KB, <1s) so folder already has the strip when QR is scanned
-        primary_path = os.path.join(job_path, 'christmas-frame.jpg')
-        uploaded_names = []
-        if os.path.isfile(primary_path):
-            metadata = {'name': 'christmas-frame.jpg', 'parents': [folder_id]}
-            media = MediaFileUpload(primary_path, mimetype='image/jpeg', resumable=False)
-            service.files().create(body=metadata, media_body=media, fields='id').execute()
-            uploaded_names.append('christmas-frame.jpg')
+            # Upload primary photostrip immediately (~200KB, <1s) so folder already has the strip when QR is scanned
+            primary_path = os.path.join(job_path, 'christmas-frame.jpg')
+            uploaded_names = []
+            if os.path.isfile(primary_path):
+                _upload_file_with_retry(
+                    service, folder_id, primary_path, 'christmas-frame.jpg', 'image/jpeg', resumable=False
+                )
+                uploaded_names.append('christmas-frame.jpg')
 
         drive_url = f'https://drive.google.com/drive/folders/{folder_id}?usp=sharing'
         return {
@@ -369,21 +664,19 @@ def upload_remaining_files_to_folder(folder_id, job_path, on_progress=None):
 
     try:
         from googleapiclient.discovery import build
-        from googleapiclient.http import MediaFileUpload
 
-        service = build('drive', 'v3', credentials=_get_oauth_credentials())
-        for filename, mimetype, label in existing:
-            file_path = os.path.join(job_path, filename)
-            if not os.path.isfile(file_path):
-                continue
-            if on_progress:
-                on_progress(done, total, f'Mengunggah {label} di latar belakang ({done}/{total})...')
-            metadata = {'name': filename, 'parents': [folder_id]}
-            media = MediaFileUpload(file_path, mimetype=mimetype, resumable=True)
-            service.files().create(body=metadata, media_body=media, fields='id').execute()
-            done += 1
-            if on_progress:
-                on_progress(done, total, f'{label} tersimpan ({done}/{total})...')
+        with _drive_write_slot():
+            service = build('drive', 'v3', credentials=_get_oauth_credentials())
+            for filename, mimetype, label in existing:
+                file_path = os.path.join(job_path, filename)
+                if not os.path.isfile(file_path):
+                    continue
+                if on_progress:
+                    on_progress(done, total, f'Mengunggah {label} di latar belakang ({done}/{total})...')
+                _upload_file_with_retry(service, folder_id, file_path, filename, mimetype, resumable=True)
+                done += 1
+                if on_progress:
+                    on_progress(done, total, f'{label} tersimpan ({done}/{total})...')
 
         if on_progress:
             on_progress(total, total, 'Semua foto (Photostrip, GIF, Story & ZIP) sudah lengkap di Google Drive!')
@@ -422,58 +715,70 @@ def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
 
     try:
         from googleapiclient.discovery import build
-        from googleapiclient.http import MediaFileUpload
 
-        service = build('drive', 'v3', credentials=_get_oauth_credentials())
-        service.files().get(fileId=parent_id, fields='id,name,mimeType').execute()
-
-        folder_metadata = {
-            'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
-            'mimeType': 'application/vnd.google-apps.folder',
-            'parents': [parent_id],
-        }
-        folder = service.files().create(body=folder_metadata, fields='id').execute()
-        folder_id = folder['id']
-
-        service.permissions().create(
-            fileId=folder_id,
-            body={'type': 'anyone', 'role': 'reader'},
-        ).execute()
-
-        files_to_upload = [
-            ('christmas-frame.jpg', 'image/jpeg'),
-            ('christmas-frame-original.jpg', 'image/jpeg'),
-            ('christmas-story.jpg', 'image/jpeg'),
-            ('christmas-loop.gif', 'image/gif'),
-            ('christmas-video.mp4', 'video/mp4'),
-            ('christmas-semua-foto.zip', 'application/zip'),
-        ]
-        for filename, mimetype in files_to_upload:
-            file_path = os.path.join(job_path, filename)
-            if not os.path.isfile(file_path):
-                continue
-            metadata = {'name': filename, 'parents': [folder_id]}
-            media = MediaFileUpload(file_path, mimetype=mimetype, resumable=True)
-            service.files().create(body=metadata, media_body=media, fields='id').execute()
-
-        drive_url = f'https://drive.google.com/drive/folders/{folder_id}?usp=sharing'
-        email_sent = False
         clean_email = (guest_email or '').strip()
-        if clean_email and '@' in clean_email:
-            email_sent = send_smtp_email(clean_email, guest_name, drive_url)
-            try:
-                service.permissions().create(
+        drive_share_sent = False
+
+        with _drive_write_slot():
+            service = build('drive', 'v3', credentials=_get_oauth_credentials())
+            _execute_with_retry(
+                lambda: service.files().get(fileId=parent_id, fields='id,name,mimeType').execute()
+            )
+
+            folder_metadata = {
+                'name': f'Christmas Booth - {guest_name} ({job_id[:8]})',
+                'mimeType': 'application/vnd.google-apps.folder',
+                'parents': [parent_id],
+            }
+            folder = _execute_with_retry(
+                lambda: service.files().create(body=folder_metadata, fields='id').execute()
+            )
+            folder_id = folder['id']
+
+            _execute_with_retry(
+                lambda: service.permissions().create(
                     fileId=folder_id,
-                    body={'type': 'user', 'role': 'reader', 'emailAddress': clean_email},
-                    sendNotificationEmail=True,
-                    emailMessage=(
-                        f'Selamat Natal {guest_name}! Foto Christmas Photobooth kamu sudah siap. '
-                        f'Unduh di sini: {drive_url}'
-                    ),
+                    body={'type': 'anyone', 'role': 'reader'},
                 ).execute()
-                email_sent = True
-            except Exception as share_exc:
-                print(f'[Google Drive] Notifikasi email Drive ke {clean_email} gagal: {share_exc}', file=sys.stderr)
+            )
+
+            files_to_upload = [
+                ('christmas-frame.jpg', 'image/jpeg'),
+                ('christmas-frame-original.jpg', 'image/jpeg'),
+                ('christmas-story.jpg', 'image/jpeg'),
+                ('christmas-loop.gif', 'image/gif'),
+                ('christmas-video.mp4', 'video/mp4'),
+                ('christmas-semua-foto.zip', 'application/zip'),
+            ]
+            for filename, mimetype in files_to_upload:
+                file_path = os.path.join(job_path, filename)
+                if not os.path.isfile(file_path):
+                    continue
+                _upload_file_with_retry(service, folder_id, file_path, filename, mimetype, resumable=True)
+
+            drive_url = f'https://drive.google.com/drive/folders/{folder_id}?usp=sharing'
+            if clean_email and '@' in clean_email:
+                try:
+                    _execute_with_retry(
+                        lambda: service.permissions().create(
+                            fileId=folder_id,
+                            body={'type': 'user', 'role': 'reader', 'emailAddress': clean_email},
+                            sendNotificationEmail=True,
+                            emailMessage=(
+                                f'Selamat Natal {guest_name}! Foto Christmas Photobooth kamu sudah siap. '
+                                f'Unduh di sini: {drive_url}'
+                            ),
+                        ).execute()
+                    )
+                    drive_share_sent = True
+                except Exception as share_exc:
+                    print(f'[Google Drive] Notifikasi email Drive ke {clean_email} gagal: {share_exc}', file=sys.stderr)
+
+        # Send SMTP email outside the Drive concurrency slot so slow SMTP never blocks Drive uploads
+        smtp_sent = False
+        if clean_email and '@' in clean_email:
+            smtp_sent = send_smtp_email(clean_email, guest_name, drive_url)
+        email_sent = bool(smtp_sent or drive_share_sent)
 
         return {
             'success': True,

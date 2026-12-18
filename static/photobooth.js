@@ -61,6 +61,8 @@
   let currentLocalUrl = '';
   let currentLocalQr = '';
   let activeResultTab = 'frame';
+  let isGenerating = false;
+  let jobPollTimer = null;
   let bgDrivePollTimer = null;
 
   let snowEnabled = true;
@@ -647,13 +649,31 @@
     if (phaseEl && phaseText) phaseEl.textContent = phaseText;
   }
 
+  const JOB_POLL_TIMEOUT_MS = 120000;
+  const JOB_POLL_MAX_NET_ERRORS = 8;
+
+  function getAdaptivePollInterval(status, attempt, queuePosition) {
+    if (status === 'queued') {
+      if (Number(queuePosition) > 3 || attempt >= 15) return 1000;
+      if (Number(queuePosition) > 1 || attempt >= 6) return 850;
+      return 700;
+    }
+    if (attempt >= 25) return 1000;
+    if (attempt >= 10) return 800;
+    return 650;
+  }
+
   document.getElementById('btn-generate-final')?.addEventListener('click', async () => {
+    if (isGenerating) return;
     if (!capturedShots.every(Boolean)) {
       notify('Pastikan ketiga pose sudah terisi.');
       return;
     }
 
-    setProcessingProgress(10, 'Menyiapkan 3 foto Natal...');
+    isGenerating = true;
+    clearTimeout(jobPollTimer);
+    clearTimeout(bgDrivePollTimer);
+    setProcessingProgress(10, 'Menyiapkan foto Natalmu...');
     processingModal.hidden = false;
 
     try {
@@ -664,6 +684,7 @@
       if (activeFrameId) form.append('frame', activeFrameId);
       if (loggedInName) form.append('guest_name', loggedInName);
       if (loggedInEmail) form.append('guest_email', loggedInEmail);
+      form.append('client_mode', isMobile ? 'mobile' : 'desktop');
 
       const res = await fetch('/api/captures', { method: 'POST', body: form });
       const data = await res.json();
@@ -671,35 +692,101 @@
 
       currentJobId = data.job_id;
       if (data.status === 'done') {
+        isGenerating = false;
         showCompletedResult(data.job_id, data);
       } else {
+        if (data.status === 'queued' && Number(data.queue_position) > 1) {
+          setProcessingProgress(12, `Antrean #${data.queue_position} — sebentar ya...`);
+        }
         pollJob(data.job_id);
       }
     } catch (err) {
+      isGenerating = false;
       processingModal.hidden = true;
       notify(err.message || 'Gagal memproses Photostrip Natal.');
     }
   });
 
-  async function pollJob(jobId) {
+  async function pollJob(jobId, pollState = null) {
+    const state = pollState || { startedAt: Date.now(), attempt: 0, netErrors: 0 };
+    if (!jobId || jobId !== currentJobId) {
+      isGenerating = false;
+      return;
+    }
+
+    if ((Date.now() - state.startedAt) >= JOB_POLL_TIMEOUT_MS) {
+      isGenerating = false;
+      processingModal.hidden = true;
+      notify('Waktu tunggu pemrosesan habis. Silakan coba lagi.');
+      return;
+    }
+
     try {
-      const res = await fetch(`/api/jobs/${jobId}`);
+      const res = await fetch(`/api/jobs/${jobId}`, { cache: 'no-store' });
+      if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
+        const transientErr = new Error(`HTTP ${res.status}`);
+        transientErr.transient = true;
+        throw transientErr;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sesi tidak ditemukan.');
-
-      if (data.status === 'processing') {
-        setProcessingProgress(data.progress || 25, data.phase || 'Menyusun foto Natal...');
-        setTimeout(() => pollJob(jobId), 450);
+      if (jobId !== currentJobId) {
+        isGenerating = false;
         return;
       }
+
+      state.netErrors = 0;
+      state.attempt += 1;
+
+      if (data.status === 'queued') {
+        const qPos = Number(data.queue_position || 0);
+        if (qPos > 1) {
+          setProcessingProgress(12, `Antrean #${qPos} — sebentar ya...`);
+        } else {
+          setProcessingProgress(15, 'Menyiapkan foto Natalmu...');
+        }
+        const delay = getAdaptivePollInterval('queued', state.attempt, qPos);
+        jobPollTimer = setTimeout(() => pollJob(jobId, state), delay);
+        return;
+      }
+
+      if (data.status === 'processing') {
+        const phaseText = (data.phase && !String(data.phase).includes('%'))
+          ? data.phase
+          : 'Menyusun foto Natal...';
+        setProcessingProgress(data.progress || 25, phaseText);
+        const delay = getAdaptivePollInterval('processing', state.attempt, 0);
+        jobPollTimer = setTimeout(() => pollJob(jobId, state), delay);
+        return;
+      }
+
       if (data.status === 'error') {
         throw new Error(data.error || 'Pemrosesan foto gagal.');
       }
-      setProcessingProgress(100, 'Selesai! Selamat Natal!');
-      setTimeout(() => showCompletedResult(jobId, data), 240);
+
+      if (data.status === 'done') {
+        isGenerating = false;
+        setProcessingProgress(100, 'Selesai! Selamat Natal!');
+        jobPollTimer = setTimeout(() => showCompletedResult(jobId, data), 240);
+        return;
+      }
+
+      const delay = getAdaptivePollInterval(data.status, state.attempt, 0);
+      jobPollTimer = setTimeout(() => pollJob(jobId, state), delay);
     } catch (err) {
+      if (jobId !== currentJobId) {
+        isGenerating = false;
+        return;
+      }
+      const isTransient = Boolean(err && (err.transient || err instanceof TypeError));
+      if (isTransient && state.netErrors < JOB_POLL_MAX_NET_ERRORS && (Date.now() - state.startedAt) < JOB_POLL_TIMEOUT_MS) {
+        state.netErrors += 1;
+        jobPollTimer = setTimeout(() => pollJob(jobId, state), 1000);
+        return;
+      }
+      isGenerating = false;
       processingModal.hidden = true;
-      notify(err.message || 'Terjadi kesalahan saat memeriksa hasil.');
+      notify((err && err.message) || 'Terjadi kesalahan saat memeriksa hasil.');
     }
   }
 
@@ -716,14 +803,18 @@
     const dlBtn = document.getElementById('btn-download-active');
     const dlLabel = document.getElementById('btn-download-label');
     if (tab === 'gif') {
-      img.src = currentResultData.gif_url;
-      dlBtn.href = currentResultData.gif_url;
-      dlBtn.download = 'christmas-loop.gif';
+      if (img && currentResultData.gif_url) img.src = currentResultData.gif_url;
+      if (dlBtn && currentResultData.gif_url) {
+        dlBtn.href = currentResultData.gif_url;
+        dlBtn.download = 'christmas-loop.gif';
+      }
       if (dlLabel) dlLabel.textContent = 'UNDUH GIF';
     } else {
-      img.src = currentResultData.frame_url;
-      dlBtn.href = currentResultData.frame_url;
-      dlBtn.download = 'christmas-frame.jpg';
+      if (img && currentResultData.frame_url) img.src = currentResultData.frame_url;
+      if (dlBtn && currentResultData.frame_url) {
+        dlBtn.href = currentResultData.frame_url;
+        dlBtn.download = 'christmas-frame.jpg';
+      }
       if (dlLabel) dlLabel.textContent = 'UNDUH FOTO';
     }
   }
@@ -745,10 +836,12 @@
       const targetUrl = isGif
         ? currentResultData.gif_url
         : (currentResultData.story_url || currentResultData.frame_url);
-      const filename = isGif ? 'christmas-loop.gif' : 'christmas-story-blur.jpg';
+      if (!targetUrl) return;
+      const filename = isGif ? 'christmas-loop.gif' : 'christmas-story.jpg';
       const mimeType = isGif ? 'image/gif' : 'image/jpeg';
 
       const resp = await fetch(targetUrl);
+      if (!resp.ok) throw new Error('Gagal memuat hasil foto.');
       const blob = await resp.blob();
       const file = new File([blob], filename, { type: mimeType });
 
@@ -799,7 +892,11 @@
     document.getElementById('result-qr-card')?.classList.remove('is-mobile-open');
   });
 
-  function renderHeroQr() {
+  function isDriveUploadPending(state) {
+    return ['queued', 'queued_background', 'uploading', 'uploading_background'].includes(state);
+  }
+
+  function renderHeroQr(uploadState = '') {
     const loading = document.getElementById('qr-hero-loading');
     const img = document.getElementById('qr-hero-img');
     const badge = document.getElementById('qr-hero-badge');
@@ -807,35 +904,45 @@
     const link = document.getElementById('qr-hero-link');
     const alertBox = document.getElementById('qr-hero-alert');
     const retryBtn = document.getElementById('btn-retry-drive');
+    const pendingDrive = isDriveUploadPending(uploadState);
 
     if (currentDriveQr) {
-      loading.hidden = true;
-      img.src = currentDriveQr;
-      img.hidden = false;
-      badge.textContent = 'GOOGLE DRIVE · SCAN QR';
-      sub.textContent = 'Arahkan kamera HP untuk langsung membuka folder Google Drive berisi semua hasil foto Natalmu.';
-      if (currentDriveUrl) {
+      if (loading) loading.hidden = true;
+      if (img) {
+        img.src = currentDriveQr;
+        img.hidden = false;
+      }
+      if (badge) badge.textContent = 'GOOGLE DRIVE · SCAN QR';
+      if (sub) sub.textContent = 'Arahkan kamera HP untuk langsung membuka folder Google Drive berisi semua hasil foto Natalmu.';
+      if (link && currentDriveUrl) {
         link.href = currentDriveUrl;
         link.textContent = 'Buka Folder Google Drive ↗';
         link.hidden = false;
       }
-      alertBox.hidden = true;
-      retryBtn.hidden = true;
+      if (alertBox) alertBox.hidden = true;
+      if (retryBtn) retryBtn.hidden = true;
     } else if (currentLocalQr) {
-      loading.hidden = true;
-      img.src = currentLocalQr;
-      img.hidden = false;
-      badge.textContent = 'QR UNDUH WI-FI LOKAL';
-      sub.textContent = 'Scan QR di jaringan Wi-Fi yang sama untuk unduh ke HP, atau klik coba unggah Drive lagi.';
-      if (currentLocalUrl) {
+      if (loading) loading.hidden = true;
+      if (img) {
+        img.src = currentLocalQr;
+        img.hidden = false;
+      }
+      if (badge) badge.textContent = pendingDrive ? 'QR LOKAL · DRIVE DI ANTREAN' : 'QR UNDUH WI-FI LOKAL';
+      if (sub) {
+        sub.textContent = pendingDrive
+          ? 'Foto siap diunduh langsung! Upload Google Drive sedang berjalan di latar belakang.'
+          : 'Scan QR di jaringan Wi-Fi yang sama untuk unduh ke HP, atau klik coba unggah Drive lagi.';
+      }
+      if (link && currentLocalUrl) {
         link.href = currentLocalUrl;
         link.textContent = 'Buka Halaman Unduh Lokal ↗';
         link.hidden = false;
       }
-      retryBtn.hidden = false;
+      if (retryBtn) retryBtn.hidden = pendingDrive;
     } else {
-      loading.hidden = false;
-      img.hidden = true;
+      if (loading) loading.hidden = false;
+      if (img) img.hidden = true;
+      if (retryBtn) retryBtn.hidden = true;
     }
   }
 
@@ -852,25 +959,36 @@
     box.hidden = false;
   }
 
-  function pollBackgroundDriveUpload(jobId) {
+  function pollBackgroundDriveUpload(jobId, startedAt = Date.now()) {
     clearTimeout(bgDrivePollTimer);
     if (!jobId || jobId !== currentJobId) return;
+    if ((Date.now() - startedAt) >= 180000) return;
     bgDrivePollTimer = setTimeout(async () => {
       if (jobId !== currentJobId) return;
       try {
-        const res = await fetch(`/api/jobs/${jobId}`);
+        const res = await fetch(`/api/jobs/${jobId}`, { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (jobId !== currentJobId) return;
 
+        if (data.drive_url && data.drive_url !== currentDriveUrl) {
+          currentDriveUrl = data.drive_url;
+          if (currentResultData) currentResultData.drive_url = data.drive_url;
+        }
         if (data.qr_base64 && !currentDriveQr) {
-          currentDriveUrl = data.drive_url || '';
+          currentDriveUrl = data.drive_url || currentDriveUrl;
           currentDriveQr = data.qr_base64;
-          renderHeroQr();
+          if (currentResultData) {
+            currentResultData.drive_url = currentDriveUrl;
+            currentResultData.qr_base64 = currentDriveQr;
+          }
+          renderHeroQr(data.drive_upload_state);
+        } else if (!currentDriveQr && !isDriveUploadPending(data.drive_upload_state)) {
+          renderHeroQr(data.drive_upload_state);
         }
         updateBgDriveStatus(data.drive_upload_state, data.drive_upload_note);
 
-        if (data.drive_error && !currentDriveQr) {
+        if (data.drive_error && !currentDriveQr && !isDriveUploadPending(data.drive_upload_state)) {
           const alertBox = document.getElementById('qr-hero-alert');
           if (alertBox) {
             alertBox.textContent = data.drive_error;
@@ -878,15 +996,21 @@
           }
         }
 
-        if (data.drive_upload_state === 'uploading_background') {
-          pollBackgroundDriveUpload(jobId);
+        if (isDriveUploadPending(data.drive_upload_state)) {
+          pollBackgroundDriveUpload(jobId, startedAt);
         }
-      } catch (_) {}
-    }, 1200);
+      } catch (_) {
+        if (jobId === currentJobId && (Date.now() - startedAt) < 180000) {
+          pollBackgroundDriveUpload(jobId, startedAt);
+        }
+      }
+    }, 1500);
   }
 
   function showCompletedResult(jobId, data) {
+    isGenerating = false;
     processingModal.hidden = true;
+    clearTimeout(jobPollTimer);
     clearTimeout(bgDrivePollTimer);
     currentJobId = jobId;
     currentResultData = data;
@@ -896,31 +1020,35 @@
     currentLocalQr = data.local_qr_base64 || '';
 
     const zipBtn = document.getElementById('btn-download-zip');
-    if (data.zip_url) {
-      zipBtn.href = data.zip_url;
-      zipBtn.hidden = false;
-    } else {
-      zipBtn.hidden = true;
+    if (zipBtn) {
+      if (data.zip_url) {
+        zipBtn.href = data.zip_url;
+        zipBtn.hidden = false;
+      } else {
+        zipBtn.hidden = true;
+      }
     }
 
     const noteEl = document.getElementById('result-engine-note');
     if (noteEl) noteEl.hidden = true;
 
     const alertBox = document.getElementById('qr-hero-alert');
-    if (data.drive_error && !currentDriveQr) {
-      alertBox.textContent = data.drive_error;
-      alertBox.hidden = false;
-    } else {
-      alertBox.hidden = true;
+    if (alertBox) {
+      if (data.drive_error && !currentDriveQr && !isDriveUploadPending(data.drive_upload_state)) {
+        alertBox.textContent = data.drive_error;
+        alertBox.hidden = false;
+      } else {
+        alertBox.hidden = true;
+      }
     }
 
     switchResultTab('frame');
-    renderHeroQr();
+    renderHeroQr(data.drive_upload_state);
     updateBgDriveStatus(data.drive_upload_state, data.drive_upload_note);
     showStage('result');
     playChristmasJingle();
 
-    if (data.drive_upload_state === 'uploading_background') {
+    if (isDriveUploadPending(data.drive_upload_state)) {
       pollBackgroundDriveUpload(jobId);
     }
   }
@@ -1002,6 +1130,8 @@
 
   // Start New Session -> Directly back to Live Camera Mirror!
   document.getElementById('btn-new-session')?.addEventListener('click', () => {
+    isGenerating = false;
+    clearTimeout(jobPollTimer);
     clearTimeout(bgDrivePollTimer);
     document.getElementById('result-qr-card')?.classList.remove('is-mobile-open');
     capturedShots.forEach((s) => { if (s) URL.revokeObjectURL(s.url); });

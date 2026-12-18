@@ -1,9 +1,11 @@
 """Christmas Photobooth — Original Instant Mirror Booth powered by Pixora APIs (AI, Google Drive & Bootstrap)."""
 import base64
+import collections
 import html as _html
 import json
 import math
 import os
+import queue
 import random
 import re
 import socket
@@ -164,6 +166,13 @@ _VALID_AI_MODELS = ('qwen_bifrost', 'bonsai', 'qwen_colab')
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
+RENDER_MAX_WORKERS = max(2, min(4, int(os.environ.get('RENDER_MAX_WORKERS', '3'))))
+RENDER_QUEUE = queue.Queue()
+RENDER_QUEUE_LOCK = threading.Lock()
+RENDER_QUEUED_IDS = collections.deque()
+RENDER_WORKERS = []
+RENDER_WORKERS_STARTED = False
+RENDER_STATS = {'active': 0, 'completed': 0, 'failed': 0}
 RUNTIME_CFG_LOCK = threading.Lock()
 RUNTIME_CFG_CACHE = {}
 RUNTIME_CFG_FETCHED_AT = 0.0
@@ -1143,6 +1152,93 @@ def _make_secondary_outputs(job_path, photo_paths, frame_styled, jpg_frame_path)
     return gif_path, story_path, zip_path
 
 
+def _ensure_render_workers_locked():
+    global RENDER_WORKERS_STARTED
+    if RENDER_WORKERS_STARTED:
+        return
+    RENDER_WORKERS_STARTED = True
+    for idx in range(RENDER_MAX_WORKERS):
+        t = threading.Thread(
+            target=_render_worker_loop,
+            name=f'render-worker-{idx + 1}',
+            daemon=True,
+        )
+        t.start()
+        RENDER_WORKERS.append(t)
+
+
+def _render_worker_loop():
+    while True:
+        item = RENDER_QUEUE.get()
+        job_id, image_paths, frame_rel_path, guest_name, guest_email, client_mode = item
+        with RENDER_QUEUE_LOCK:
+            try:
+                RENDER_QUEUED_IDS.remove(job_id)
+            except ValueError:
+                pass
+            RENDER_STATS['active'] += 1
+        with JOBS_LOCK:
+            if job_id in JOBS:
+                JOBS[job_id]['status'] = 'processing'
+                JOBS[job_id]['started_at'] = time.time()
+                JOBS[job_id]['progress'] = 8
+                JOBS[job_id]['phase'] = 'Menyiapkan 3 foto Natal...'
+        try:
+            run_job(
+                job_id,
+                image_paths,
+                frame_rel_path=frame_rel_path,
+                guest_name=guest_name,
+                guest_email=guest_email,
+                client_mode=client_mode,
+            )
+            with JOBS_LOCK:
+                failed = JOBS.get(job_id, {}).get('status') == 'error'
+            with RENDER_QUEUE_LOCK:
+                if failed:
+                    RENDER_STATS['failed'] += 1
+                else:
+                    RENDER_STATS['completed'] += 1
+        except Exception as exc:
+            with JOBS_LOCK:
+                if job_id in JOBS:
+                    JOBS[job_id].update(status='error', error=str(exc))
+            with RENDER_QUEUE_LOCK:
+                RENDER_STATS['failed'] += 1
+        finally:
+            with RENDER_QUEUE_LOCK:
+                RENDER_STATS['active'] = max(0, RENDER_STATS['active'] - 1)
+            RENDER_QUEUE.task_done()
+
+
+def _enqueue_render_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email='', client_mode='desktop'):
+    with RENDER_QUEUE_LOCK:
+        _ensure_render_workers_locked()
+        RENDER_QUEUED_IDS.append(job_id)
+        queue_position = len(RENDER_QUEUED_IDS)
+    RENDER_QUEUE.put((job_id, image_paths, frame_rel_path, guest_name, guest_email, client_mode))
+    return queue_position
+
+
+def _get_render_queue_position(job_id):
+    with RENDER_QUEUE_LOCK:
+        try:
+            return RENDER_QUEUED_IDS.index(job_id) + 1
+        except ValueError:
+            return 0
+
+
+def _get_render_queue_stats():
+    with RENDER_QUEUE_LOCK:
+        return {
+            'queued': len(RENDER_QUEUED_IDS),
+            'active': RENDER_STATS['active'],
+            'completed': RENDER_STATS['completed'],
+            'failed': RENDER_STATS['failed'],
+            'max_workers': RENDER_MAX_WORKERS,
+        }
+
+
 def _background_drive_phase2(job_id, folder_id, job_path, drive_url='', guest_name='Sobat Natal', guest_email=''):
     """Upload remaining GIF, Story, and ZIP into the already-open Drive folder while user scans QR, and email if logged in!"""
     def _on_prog(done, total, msg):
@@ -1165,23 +1261,20 @@ def _background_drive_phase2(job_id, folder_id, job_path, drive_url='', guest_na
                 job_id=job_id,
                 job_path=None,
             )
-            if not mail_res.get('success'):
-                # Fallback: share folder via Google Drive notification email directly using OAuth!
-                from googleapiclient.discovery import build
-                service = build('drive', 'v3', credentials=gdrive_uploader._get_oauth_credentials())
-                service.permissions().create(
-                    fileId=folder_id,
-                    body={'type': 'user', 'role': 'reader', 'emailAddress': clean_email},
-                    sendNotificationEmail=True,
-                    emailMessage=(
-                        f'Selamat Natal {guest_name}! Foto Christmas Photobooth kamu sudah siap. '
-                        f'Buka folder Google Drive ini untuk mengunduh semua fotomu: {drive_url}'
-                    ),
-                ).execute()
-            with JOBS_LOCK:
-                if job_id in JOBS:
-                    JOBS[job_id]['email_sent'] = True
-                    JOBS[job_id]['email_sent_to'] = clean_email
+            sent_ok = bool(mail_res.get('success'))
+            if not sent_ok:
+                # Fallback: share folder via Google Drive notification email directly using rate-limited OAuth helper
+                sent_ok = gdrive_uploader.share_folder_with_email(
+                    folder_id=folder_id,
+                    recipient_email=clean_email,
+                    guest_name=guest_name or 'Sobat Natal',
+                    drive_url=drive_url,
+                )
+            if sent_ok:
+                with JOBS_LOCK:
+                    if job_id in JOBS:
+                        JOBS[job_id]['email_sent'] = True
+                        JOBS[job_id]['email_sent_to'] = clean_email
         except Exception as mail_exc:
             print(f'[Auto Email] Notice untuk {clean_email}: {mail_exc}')
 
@@ -1196,28 +1289,48 @@ def _background_drive_phase2(job_id, folder_id, job_path, drive_url='', guest_na
             else:
                 JOBS[job_id]['drive_upload_state'] = 'partial'
                 JOBS[job_id]['drive_upload_note'] = 'Photostrip tersimpan di Drive.'
+    return res
 
 
 def _background_drive_full(job_id, job_path, session_label, guest_email=''):
-    """Non-blocking background Drive upload fallback (e.g., GAS Webhook when OAuth token is absent)."""
+    """FIFO-queued background Drive full upload (used for mobile instant-result mode & GAS/OAuth fallback)."""
     res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label, guest_email=guest_email)
+    clean_email = (guest_email or '').strip()
+    email_sent = bool(res.get('email_sent', False))
+    email_sent_to = res.get('email_sent_to')
+    if res.get('success') and clean_email and '@' in clean_email and not email_sent and res.get('drive_url'):
+        try:
+            mail_res = gdrive_uploader.send_drive_link_email(
+                recipient_email=clean_email,
+                guest_name=session_label or 'Sobat Natal',
+                drive_url=res['drive_url'],
+                job_id=job_id,
+                job_path=None,
+            )
+            if mail_res.get('success'):
+                email_sent = True
+                email_sent_to = clean_email
+        except Exception as mail_exc:
+            print(f'[Auto Email] Notice untuk {clean_email}: {mail_exc}')
+
     with JOBS_LOCK:
         if job_id not in JOBS:
-            return
+            return res
         if res.get('success'):
             JOBS[job_id]['drive_url'] = res['drive_url']
             JOBS[job_id]['qr_base64'] = res['qr_base64']
-            JOBS[job_id]['email_sent'] = res.get('email_sent', False)
-            JOBS[job_id]['email_sent_to'] = res.get('email_sent_to')
+            JOBS[job_id]['email_sent'] = email_sent
+            JOBS[job_id]['email_sent_to'] = email_sent_to
             JOBS[job_id]['drive_upload_state'] = 'complete'
-            if res.get('email_sent') and res.get('email_sent_to'):
-                JOBS[job_id]['drive_upload_note'] = f'Tersimpan di Drive & terkirim ke {res["email_sent_to"]}!'
+            if email_sent and email_sent_to:
+                JOBS[job_id]['drive_upload_note'] = f'Tersimpan di Drive & terkirim ke {email_sent_to}!'
             else:
                 JOBS[job_id]['drive_upload_note'] = 'Semua file sudah tersimpan di Google Drive!'
             JOBS[job_id].pop('drive_error', None)
         else:
             JOBS[job_id]['drive_upload_state'] = 'error'
             JOBS[job_id]['drive_error'] = res.get('message') or res.get('error')
+    return res
 
 
 def _update_progress(job_id, phase, pct):
@@ -1226,13 +1339,19 @@ def _update_progress(job_id, phase, pct):
             JOBS[job_id].update(progress=int(min(99, max(0, pct))), phase=phase)
 
 
-def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email=''):
+def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email='', client_mode='desktop'):
     from concurrent.futures import ThreadPoolExecutor
 
     _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
+    mode = 'mobile' if (client_mode or '').strip().lower() == 'mobile' else 'desktop'
+    is_vercel = bool(os.environ.get('VERCEL'))
+
+    with JOBS_LOCK:
+        if job_id in JOBS and JOBS[job_id].get('status') == 'queued':
+            JOBS[job_id]['status'] = 'processing'
 
     try:
         clean_paths = []
@@ -1252,8 +1371,47 @@ def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email
         session_label = clean_name if clean_name else f'Natal {stamp}'
         drive_cfg = gdrive_uploader.get_drive_status()
 
+        done_payload = {
+            'status': 'done',
+            'client_mode': mode,
+            'gif': 'christmas-loop.gif',
+            'frame': 'christmas-frame.jpg',
+            'story': 'christmas-story.jpg',
+            'zip': 'christmas-semua-foto.zip',
+            'guest_name': session_label,
+            'guest_email': (guest_email or '').strip(),
+            'progress': 100,
+            'phase': 'Selesai! Selamat Natal!',
+            'drive_upload_state': 'idle',
+            'drive_upload_note': '',
+        }
+
+        # Mobile instant-result mode (local/non-Vercel): render all local files & mark done immediately,
+        # then enqueue full Drive upload + auto-email into FIFO DriveUploadQueue!
+        if mode == 'mobile' and not is_vercel:
+            _update_progress(job_id, 'Menyusun GIF Natal & Story...', 76)
+            _make_secondary_outputs(job_path, clean_paths, frame_styled, jpg_frame_path)
+            if drive_cfg.get('configured'):
+                done_payload['drive_upload_state'] = 'uploading_background'
+                done_payload['drive_upload_note'] = 'Menyimpan ke Google Drive dalam antrean...'
+                with JOBS_LOCK:
+                    JOBS[job_id].update(done_payload)
+                gdrive_uploader.enqueue_drive_task(
+                    f'mobile-full:{job_id[:8]}',
+                    _background_drive_full,
+                    job_id,
+                    job_path,
+                    session_label,
+                    guest_email,
+                )
+                return
+            with JOBS_LOCK:
+                JOBS[job_id].update(done_payload)
+            return
+
+        # Desktop 2-phase Instant QR flow (local/non-Vercel) or Vercel synchronous flow
         phase1_res = None
-        if drive_cfg.get('configured') and not os.environ.get('VERCEL'):
+        if drive_cfg.get('configured') and not is_vercel:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 phase1_fut = pool.submit(
                     gdrive_uploader.create_session_folder_and_upload_primary,
@@ -1269,20 +1427,6 @@ def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email
             _update_progress(job_id, 'Menyusun GIF Natal & Story...', 76)
             _make_secondary_outputs(job_path, clean_paths, frame_styled, jpg_frame_path)
 
-        done_payload = {
-            'status': 'done',
-            'gif': 'christmas-loop.gif',
-            'frame': 'christmas-frame.jpg',
-            'story': 'christmas-story.jpg',
-            'zip': 'christmas-semua-foto.zip',
-            'guest_name': session_label,
-            'guest_email': (guest_email or '').strip(),
-            'progress': 100,
-            'phase': 'Selesai! Selamat Natal!',
-            'drive_upload_state': 'idle',
-            'drive_upload_note': '',
-        }
-
         if phase1_res and phase1_res.get('success'):
             done_payload['drive_url'] = phase1_res['drive_url']
             done_payload['qr_base64'] = phase1_res['qr_base64']
@@ -1290,15 +1434,20 @@ def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email
             done_payload['drive_upload_note'] = 'QR sudah bisa di-scan! Mengunggah GIF & Story di latar belakang...'
             with JOBS_LOCK:
                 JOBS[job_id].update(done_payload)
-            threading.Thread(
-                target=_background_drive_phase2,
-                args=(job_id, phase1_res['folder_id'], job_path, phase1_res['drive_url'], session_label, guest_email),
-                daemon=True,
-            ).start()
+            gdrive_uploader.enqueue_drive_task(
+                f'desktop-phase2:{job_id[:8]}',
+                _background_drive_phase2,
+                job_id,
+                phase1_res['folder_id'],
+                job_path,
+                phase1_res['drive_url'],
+                session_label,
+                guest_email,
+            )
             return
 
         if drive_cfg.get('configured'):
-            if os.environ.get('VERCEL'):
+            if is_vercel:
                 drive_res = gdrive_uploader.upload_job_to_drive(job_id, job_path, session_label, guest_email=guest_email)
                 if drive_res.get('success'):
                     done_payload['drive_url'] = drive_res['drive_url']
@@ -1314,14 +1463,17 @@ def run_job(job_id, image_paths, frame_rel_path=None, guest_name='', guest_email
                 return
 
             done_payload['drive_upload_state'] = 'uploading_background'
-            done_payload['drive_upload_note'] = 'Mengunggah ke Google Drive di latar belakang...'
+            done_payload['drive_upload_note'] = 'Mengunggah ke Google Drive dalam antrean...'
             with JOBS_LOCK:
                 JOBS[job_id].update(done_payload)
-            threading.Thread(
-                target=_background_drive_full,
-                args=(job_id, job_path, session_label, guest_email),
-                daemon=True,
-            ).start()
+            gdrive_uploader.enqueue_drive_task(
+                f'desktop-full:{job_id[:8]}',
+                _background_drive_full,
+                job_id,
+                job_path,
+                session_label,
+                guest_email,
+            )
             return
 
         with JOBS_LOCK:
@@ -1394,7 +1546,16 @@ def health():
     )
 
 
+@app.get('/api/queue-status')
+def queue_status():
+    return jsonify(
+        render_queue=_get_render_queue_stats(),
+        drive_queue=gdrive_uploader.get_drive_queue_stats(),
+    )
+
+
 @app.post('/api/captures')
+@app.post('/api/generate')
 def create_capture():
     """Accept 3 direct shots from Christmas Photobooth (pure original photos + selected Christmas frame + optional mobile Google email)."""
     _load_runtime_config()
@@ -1402,6 +1563,8 @@ def create_capture():
     frame_rel_path = (request.form.get('frame') or '').strip() or None
     guest_name = ' '.join(request.form.get('guest_name', '').split())[:32]
     guest_email = request.form.get('guest_email', '').strip()[:96]
+    raw_mode = (request.form.get('client_mode') or 'desktop').strip().lower()
+    client_mode = 'mobile' if raw_mode == 'mobile' else 'desktop'
 
     if len(images) != 3 or any(not image.filename for image in images):
         return jsonify(error='Sesi membutuhkan tepat 3 foto untuk photostrip Natal.'), 400
@@ -1418,17 +1581,26 @@ def create_capture():
         image.save(image_path)
         image_paths.append(image_path)
 
-    with JOBS_LOCK:
-        JOBS[job_id] = {
-            'status': 'processing',
-            'guest_name': guest_name,
-            'guest_email': guest_email,
-            'progress': 8,
-            'phase': 'Menyiapkan 3 foto Natal...',
-        }
-
+    enqueued_at = time.time()
     if os.environ.get('VERCEL'):
-        run_job(job_id, image_paths, frame_rel_path=frame_rel_path, guest_name=guest_name, guest_email=guest_email)
+        with JOBS_LOCK:
+            JOBS[job_id] = {
+                'status': 'processing',
+                'client_mode': client_mode,
+                'enqueued_at': enqueued_at,
+                'guest_name': guest_name,
+                'guest_email': guest_email,
+                'progress': 8,
+                'phase': 'Menyiapkan 3 foto Natal...',
+            }
+        run_job(
+            job_id,
+            image_paths,
+            frame_rel_path=frame_rel_path,
+            guest_name=guest_name,
+            guest_email=guest_email,
+            client_mode=client_mode,
+        )
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -1452,12 +1624,26 @@ def create_capture():
             drive_error=job.get('drive_error'),
         ), 200
 
-    threading.Thread(
-        target=run_job,
-        args=(job_id, image_paths, frame_rel_path, guest_name, guest_email),
-        daemon=True,
-    ).start()
-    return jsonify(job_id=job_id), 202
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            'status': 'queued',
+            'client_mode': client_mode,
+            'enqueued_at': enqueued_at,
+            'guest_name': guest_name,
+            'guest_email': guest_email,
+            'progress': 4,
+            'phase': 'Menunggu antrean pemrosesan foto...',
+        }
+
+    queue_pos = _enqueue_render_job(
+        job_id,
+        image_paths,
+        frame_rel_path=frame_rel_path,
+        guest_name=guest_name,
+        guest_email=guest_email,
+        client_mode=client_mode,
+    )
+    return jsonify(job_id=job_id, status='queued', client_mode=client_mode, queue_position=queue_pos), 202
 
 
 @app.get('/api/jobs/<job_id>')
@@ -1467,6 +1653,12 @@ def job_status(job_id):
         if job is None:
             return jsonify(error='Sesi photobooth tidak ditemukan.'), 404
         response = dict(job)
+    if response.get('status') == 'queued':
+        pos = _get_render_queue_position(job_id)
+        response['queue_position'] = pos if pos > 0 else 1
+    else:
+        response['queue_position'] = 0
+    response['drive_queue'] = gdrive_uploader.get_drive_queue_stats()
     if response.get('status') == 'done':
         response['gif_url'] = f'/results/{job_id}/{response["gif"]}'
         response['frame_url'] = f'/results/{job_id}/{response["frame"]}'
@@ -1635,5 +1827,10 @@ if not os.environ.get('VERCEL'):
 if __name__ == '__main__':
     os.makedirs(JOB_DIR, exist_ok=True)
     port = int(os.environ.get('PORT', '5000'))
-    print(f'[*] Christmas Photobooth (Pixora API Connected) berjalan di http://127.0.0.1:{port}')
-    app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
+    try:
+        from waitress import serve
+        print(f'[*] Christmas Photobooth (Waitress WSGI, 16 threads) berjalan di http://127.0.0.1:{port}')
+        serve(app, host='0.0.0.0', port=port, threads=16)
+    except ImportError:
+        print(f'[*] Christmas Photobooth (Pixora API Connected) berjalan di http://127.0.0.1:{port}')
+        app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
